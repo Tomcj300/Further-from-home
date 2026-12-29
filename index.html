@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Farther From Home — Daily Trivia Adventure</title>
+  <title>Farther From Home — Pointless Adventure</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -87,14 +87,28 @@
       flex-wrap: wrap;
     }
 
-    button, select {
+    button, select, input[type="text"] {
       font: inherit;
       border-radius: 12px;
       border: 1px solid var(--border);
       padding: 10px 14px;
       background: var(--card-2);
       color: var(--text);
+    }
+
+    button, select {
       cursor: pointer;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      background: rgba(15, 23, 42, 0.75);
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
     }
 
     button.primary {
@@ -104,8 +118,9 @@
       font-weight: 700;
     }
 
-    button.primary:active {
-      transform: scale(0.98);
+    button.primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
 
     button.scale-btn.active {
@@ -171,59 +186,33 @@
       margin: 6px 0 12px;
     }
 
-    .options {
+    .answer-form {
       display: flex;
-      flex-direction: column;
       gap: 8px;
-    }
-
-    .opt-btn {
-      width: 100%;
-      text-align: left;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 14px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-
-    .opt-btn:hover:not(:disabled) {
-      border-color: var(--accent);
-    }
-
-    .opt-btn.selected {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: var(--accent);
-    }
-
-    .opt-btn.best {
-      background: rgba(34, 197, 94, 0.2);
-      border-color: var(--accent-2);
-    }
-
-    .pts-badge {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: var(--card-2);
-      color: var(--text);
-      white-space: nowrap;
-      margin-left: 8px;
+      flex-wrap: wrap;
     }
 
     .feedback {
-      margin-top: 10px;
-      font-size: 0.88rem;
+      margin-top: 12px;
+      font-size: 0.9rem;
       color: #e2e8f0;
       background: rgba(15, 23, 42, 0.55);
       border-radius: 10px;
       padding: 10px 12px;
       border-left: 3px solid var(--accent-2);
+    }
+
+    .feedback.wrong {
+      border-left-color: var(--warn);
+    }
+
+    .dest-banner {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0 12px;
+      font-size: 1rem;
     }
 
     .hidden {
@@ -244,7 +233,7 @@
 <body>
   <header>
     <h1>Farther From Home</h1>
-    <p>Answer 5 questions to earn points and push your adventure ring further from home.</p>
+    <p>Type the most uncommon correct answer to earn up to 10 pts per question and travel further from home.</p>
   </header>
 
   <main>
@@ -253,8 +242,8 @@
       <div class="row-between" style="margin-bottom: 10px;">
         <strong>1. Set Your Home</strong>
         <div class="row">
-          <button id="scale1" class="scale-btn active" type="button">1 pt = 1 km</button>
-          <button id="scale25" class="scale-btn" type="button">1 pt = 25 km</button>
+          <button id="scale1" class="scale-btn" type="button">1 pt = 1 km</button>
+          <button id="scale25" class="scale-btn active" type="button">1 pt = 25 km</button>
         </div>
       </div>
 
@@ -294,10 +283,15 @@
     <section id="quizCard" class="card">
       <div class="row-between">
         <span id="qProgress" class="q-progress">Question 1 of 5</span>
-        <span style="font-size: 0.78rem; color: var(--muted);">Best answer earns most points</span>
+        <span style="font-size: 0.78rem; color: var(--muted);">10 = rarest · 1 = most common · 0 = wrong</span>
       </div>
       <div id="qText" class="q-text"></div>
-      <div id="optionsContainer" class="options"></div>
+
+      <form id="answerForm" class="answer-form" autocomplete="off">
+        <input id="answerInput" type="text" placeholder="Type your answer..." />
+        <button id="submitBtn" class="primary" type="submit">Submit</button>
+      </form>
+
       <div id="feedbackBox" class="feedback hidden"></div>
       <div class="row-between" style="margin-top: 12px;">
         <button id="restartBtnTop" type="button">Restart</button>
@@ -311,7 +305,8 @@
         <h2 style="margin: 0; font-size: 1.15rem;">Journey Complete</h2>
         <button id="playAgainBtn" class="primary" type="button">Play Again</button>
       </div>
-      <p id="summaryHeadline" style="margin: 8px 0 12px; color: var(--muted);"></p>
+      <p id="summaryHeadline" style="margin: 8px 0 8px; color: var(--muted);"></p>
+      <div id="destBanner" class="dest-banner">Finding a town or city along your maximum distance ring…</div>
       <div id="summaryBreakdown"></div>
     </section>
   </main>
@@ -322,70 +317,284 @@
     crossorigin=""
   ></script>
   <script>
-    // --- Sample 5-Question Pack (best answers get highest points) ---
+    // --- Pointless-Style Questions with Broad Answer Maps + Aliases ---
+    const GLOBAL_ALIASES = {
+      "st": "saint",
+      "st.": "saint",
+      "ste": "sainte",
+      "usa": "united states",
+      "u s a": "united states",
+      "us": "united states",
+      "u s": "united states",
+      "uk": "united kingdom",
+      "u k": "united kingdom",
+      "gb": "united kingdom",
+      "great britain": "united kingdom"
+    };
+
     const QUESTIONS = [
       {
-        question: "Which everyday item is best for quickly purifying suspect trail water in an emergency?",
-        options: [
-          { text: "Boiling it vigorously for at least 1 minute", points: 100 },
-          { text: "Running it through a clean cotton t-shirt", points: 35 },
-          { text: "Adding a pinch of table salt", points: 10 },
-          { text: "Leaving it in the shade for an hour", points: 0 }
-        ],
-        note: "Boiling kills bacteria, viruses, and parasites reliably. A t-shirt only filters debris."
+        question: "Name a country in Europe that starts with the letter 'S'.",
+        answers: {
+          "spain": 1,
+          "sweden": 2,
+          "switzerland": 2,
+          "serbia": 5,
+          "slovakia": 6,
+          "slovenia": 7,
+          "san marino": 10
+        },
+        aliases: {
+          "espana": "spain",
+          "reino de espana": "spain",
+          "kingdom of spain": "spain",
+          "sverige": "sweden",
+          "kingdom of sweden": "sweden",
+          "schweiz": "switzerland",
+          "suisse": "switzerland",
+          "svizzera": "switzerland",
+          "swiss confederation": "switzerland",
+          "swiss": "switzerland",
+          "republic of serbia": "serbia",
+          "srbija": "serbia",
+          "slovak republic": "slovakia",
+          "slovensko": "slovakia",
+          "republic of slovenia": "slovenia",
+          "slovenija": "slovenia",
+          "most serene republic of san marino": "san marino",
+          "republic of san marino": "san marino"
+        },
+        note: "Spain is the most common pick (1 pt); San Marino is the rarest (10 pts)."
       },
       {
-        question: "Which city lies closest to the Prime Meridian (0° longitude)?",
-        options: [
-          { text: "Accra, Ghana", points: 100 },
-          { text: "Madrid, Spain", points: 65 },
-          { text: "Dublin, Ireland", points: 30 },
-          { text: "Rome, Italy", points: 10 }
-        ],
-        note: "Accra sits very close to 0° longitude, just west of the Greenwich line."
+        question: "Name a chemical element whose symbol is a single letter.",
+        answers: {
+          "hydrogen": 1,
+          "oxygen": 1,
+          "carbon": 2,
+          "nitrogen": 2,
+          "sulfur": 4,
+          "phosphorus": 5,
+          "fluorine": 6,
+          "iodine": 6,
+          "potassium": 6,
+          "uranium": 7,
+          "boron": 8,
+          "tungsten": 9,
+          "vanadium": 9,
+          "yttrium": 10
+        },
+        aliases: {
+          "h": "hydrogen",
+          "o": "oxygen",
+          "c": "carbon",
+          "n": "nitrogen",
+          "s": "sulfur",
+          "sulphur": "sulfur",
+          "brimstone": "sulfur",
+          "p": "phosphorus",
+          "f": "fluorine",
+          "i": "iodine",
+          "k": "potassium",
+          "kalium": "potassium",
+          "u": "uranium",
+          "b": "boron",
+          "w": "tungsten",
+          "wolfram": "tungsten",
+          "v": "vanadium",
+          "y": "yttrium"
+        },
+        note: "Symbols like H, O, K, W, V, and Y are accepted alongside element names."
       },
       {
-        question: "You lose your compass in the Northern Hemisphere on a sunny afternoon. Which direction does your shadow point around midday?",
-        options: [
-          { text: "Roughly North", points: 100 },
-          { text: "Roughly East", points: 35 },
-          { text: "Roughly West", points: 35 },
-          { text: "Roughly South", points: 0 }
-        ],
-        note: "At solar noon in the Northern Hemisphere, the sun is in the south, casting shadows northward."
+        question: "Name a UK city that starts with the letter 'B'.",
+        answers: {
+          "birmingham": 1,
+          "bristol": 2,
+          "belfast": 3,
+          "brighton": 3,
+          "brighton and hove": 3,
+          "bath": 4,
+          "bradford": 5,
+          "bangor": 10
+        },
+        aliases: {
+          "brum": "birmingham",
+          "city of birmingham": "birmingham",
+          "city of bristol": "bristol",
+          "brighton hove": "brighton",
+          "city of bath": "bath",
+          "city of bradford": "bradford",
+          "bangor wales": "bangor",
+          "city of bangor": "bangor"
+        },
+        note: "Birmingham is the most common (1 pt); Bangor is the rarest (10 pts)."
       },
       {
-        question: "Which material keeps you warmest when wet during a surprise rainstorm?",
-        options: [
-          { text: "Merino wool", points: 100 },
-          { text: "Synthetic fleece", points: 80 },
-          { text: "Down feathers", points: 25 },
-          { text: "Cotton", points: 0 }
-        ],
-        note: "Wool and synthetics retain insulating loft when damp; cotton and untreated down lose warmth quickly."
+        question: "Name a planet in our Solar System.",
+        answers: {
+          "earth": 1,
+          "mars": 1,
+          "jupiter": 2,
+          "saturn": 2,
+          "venus": 3,
+          "mercury": 4,
+          "uranus": 5,
+          "neptune": 7
+        },
+        aliases: {
+          "terra": "earth",
+          "world": "earth",
+          "the red planet": "mars",
+          "jove": "jupiter",
+          "sol iii": "earth",
+          "sol iv": "mars"
+        },
+        note: "Neptune is usually the least guessed of the 8 planets."
       },
       {
-        question: "Which of these is the longest river in the world by standard textbook rankings?",
-        options: [
-          { text: "The Nile", points: 100 },
-          { text: "The Amazon", points: 90 },
-          { text: "The Yangtze", points: 45 },
-          { text: "The Danube", points: 15 }
-        ],
-        note: "The Nile (~6,650 km) and Amazon (~6,400–6,992 km depending on source) are neck-and-neck, so both earn high distance!"
+        question: "Name a colour of the rainbow (ROYGBIV).",
+        answers: {
+          "red": 1,
+          "blue": 1,
+          "yellow": 2,
+          "green": 2,
+          "orange": 3,
+          "violet": 6,
+          "indigo": 9
+        },
+        aliases: {
+          "r": "red",
+          "o": "orange",
+          "y": "yellow",
+          "g": "green",
+          "b": "blue",
+          "i": "indigo",
+          "v": "violet",
+          "purple": "violet",
+          "color": "red"
+        },
+        note: "Red and blue are common picks; indigo and violet score highest."
       }
     ];
 
+    // --- Normalization & Fuzzy Matching ---
+    function normalizeText(text) {
+      let cleaned = String(text || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/&/g, " and ")
+        .replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      cleaned = cleaned.replace(/^(the|a|an)\s+/i, "").trim();
+
+      if (Object.prototype.hasOwnProperty.call(GLOBAL_ALIASES, cleaned)) {
+        cleaned = GLOBAL_ALIASES[cleaned];
+      }
+      return cleaned;
+    }
+
+    function levenshteinDistance(a, b, maxAllowed = 2) {
+      if (Math.abs(a.length - b.length) > maxAllowed) return maxAllowed + 1;
+      const m = a.length;
+      const n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+      for (let i = 1; i <= m; i++) {
+        let rowMin = Infinity;
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+          if (dp[i][j] < rowMin) rowMin = dp[i][j];
+        }
+        if (rowMin > maxAllowed) return maxAllowed + 1;
+      }
+      return dp[m][n];
+    }
+
+    function scorePointlessAnswer(question, rawInput) {
+      const cleaned = normalizeText(rawInput);
+      if (!cleaned) return { score: 0, matchedKey: null, matchType: "none" };
+
+      const answers = question.answers || {};
+      const aliases = question.aliases || {};
+
+      // 1. Exact canonical answer match
+      if (Object.prototype.hasOwnProperty.call(answers, cleaned)) {
+        return { score: answers[cleaned], matchedKey: cleaned, matchType: "exact" };
+      }
+
+      // 2. Alias match
+      if (Object.prototype.hasOwnProperty.call(aliases, cleaned)) {
+        const target = aliases[cleaned];
+        if (Object.prototype.hasOwnProperty.call(answers, target)) {
+          return { score: answers[target], matchedKey: target, matchType: "alias" };
+        }
+      }
+
+      // 3. Singular/plural check for longer words
+      const singular = cleaned.endsWith("ies") && cleaned.length > 4
+        ? cleaned.slice(0, -3) + "y"
+        : cleaned.endsWith("s") && cleaned.length > 3
+          ? cleaned.slice(0, -1)
+          : null;
+      if (singular && Object.prototype.hasOwnProperty.call(answers, singular)) {
+        return { score: answers[singular], matchedKey: singular, matchType: "plural" };
+      }
+
+      // 4. Bounded typo tolerance (1 edit for 5-6 chars, up to 2 edits for 7+ chars)
+      const maxEdits = cleaned.length >= 7 ? 2 : cleaned.length >= 5 ? 1 : 0;
+      if (maxEdits > 0) {
+        let bestCandidate = null;
+        let bestDist = Infinity;
+
+        const candidates = [
+          ...Object.keys(answers).map((k) => ({ key: k, target: k })),
+          ...Object.entries(aliases).map(([k, target]) => ({ key: k, target }))
+        ];
+
+        for (const item of candidates) {
+          if (!Object.prototype.hasOwnProperty.call(answers, item.target)) continue;
+          const dist = levenshteinDistance(cleaned, item.key, maxEdits);
+          if (dist <= maxEdits && dist < bestDist) {
+            bestDist = dist;
+            bestCandidate = item.target;
+          }
+        }
+
+        if (bestCandidate) {
+          return {
+            score: answers[bestCandidate],
+            matchedKey: bestCandidate,
+            matchType: "typo"
+          };
+        }
+      }
+
+      return { score: 0, matchedKey: null, matchType: "none" };
+    }
+
     // --- State ---
     let home = { lat: 51.5074, lng: -0.1278, label: "London, UK" };
-    let kmPerPoint = 1;
+    let kmPerPoint = 25;
     let currentIndex = 0;
     let totalPoints = 0;
     let answers = [];
     let answeredCurrent = false;
+    let destMarker = null;
 
     // --- Leaflet Map Setup ---
-    const map = L.map("map", { zoomControl: true }).setView([home.lat, home.lng], 10);
+    const map = L.map("map", { zoomControl: true }).setView([home.lat, home.lng], 7);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       attribution: "&copy; OpenStreetMap"
@@ -420,7 +629,8 @@
 
     function setHome(lat, lng, label) {
       home = { lat, lng, label };
-      document.getElementById("locationStatus").textContent = `Home set to: ${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      document.getElementById("locationStatus").textContent =
+        `Home set to: ${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
       updateMap();
     }
 
@@ -433,9 +643,7 @@
       }
       status.textContent = "Requesting your GPS location...";
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setHome(pos.coords.latitude, pos.coords.longitude, "Your GPS Location");
-        },
+        (pos) => setHome(pos.coords.latitude, pos.coords.longitude, "Your GPS Location"),
         (err) => {
           status.textContent = `GPS unavailable (${err.message}). Staying on fallback city: ${home.label}.`;
         },
@@ -445,10 +653,7 @@
 
     document.getElementById("citySelect").addEventListener("change", (e) => {
       const parts = e.target.value.split(",");
-      const lat = parseFloat(parts[0]);
-      const lng = parseFloat(parts[1]);
-      const label = parts.slice(2).join(",");
-      setHome(lat, lng, label);
+      setHome(parseFloat(parts[0]), parseFloat(parts[1]), parts.slice(2).join(","));
     });
 
     document.getElementById("scale1").addEventListener("click", () => {
@@ -465,108 +670,9 @@
       updateMap();
     });
 
-    // --- Quiz Logic ---
-    function renderQuestion() {
-      answeredCurrent = false;
-      const q = QUESTIONS[currentIndex];
-      document.getElementById("qProgress").textContent = `Question ${currentIndex + 1} of ${QUESTIONS.length}`;
-      document.getElementById("qText").textContent = q.question;
-      document.getElementById("feedbackBox").classList.add("hidden");
-      document.getElementById("nextBtn").classList.add("hidden");
-
-      const container = document.getElementById("optionsContainer");
-      container.innerHTML = "";
-
-      q.options.forEach((opt, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "opt-btn";
-        btn.innerHTML = `<span>${opt.text}</span><span class="pts-badge hidden"></span>`;
-        btn.addEventListener("click", () => selectAnswer(idx));
-        container.appendChild(btn);
-      });
-    }
-
-    function selectAnswer(idx) {
-      if (answeredCurrent) return;
-      answeredCurrent = true;
-
-      const q = QUESTIONS[currentIndex];
-      const chosen = q.options[idx];
-      const maxPts = Math.max(...q.options.map((o) => o.points));
-
-      totalPoints += chosen.points;
-      answers.push({
-        question: q.question,
-        chosenText: chosen.text,
-        points: chosen.points,
-        maxPts
-      });
-
-      const buttons = document.querySelectorAll("#optionsContainer .opt-btn");
-      buttons.forEach((btn, i) => {
-        btn.disabled = true;
-        const badge = btn.querySelector(".pts-badge");
-        badge.textContent = `+${q.options[i].points} pts`;
-        badge.classList.remove("hidden");
-        if (i === idx) btn.classList.add("selected");
-        if (q.options[i].points === maxPts) btn.classList.add("best");
-      });
-
-      const fb = document.getElementById("feedbackBox");
-      fb.textContent = `You earned +${chosen.points} pts (+${chosen.points * kmPerPoint} km). ${q.note}`;
-      fb.classList.remove("hidden");
-
-      const nextBtn = document.getElementById("nextBtn");
-      nextBtn.textContent = currentIndex === QUESTIONS.length - 1 ? "See Summary" : "Next Question";
-      nextBtn.classList.remove("hidden");
-
-      updateMap();
-    }
-
-    function showSummary() {
-      document.getElementById("quizCard").classList.add("hidden");
-      const summaryCard = document.getElementById("summaryCard");
-      summaryCard.classList.remove("hidden");
-
-      const radiusKm = totalPoints * kmPerPoint;
-      document.getElementById("summaryHeadline").textContent =
-        `You scored ${totalPoints} points from ${home.label}, reaching a ${radiusKm.toLocaleString()} km radius (${kmPerPoint} km/pt mode).`;
-
-      const breakdown = document.getElementById("summaryBreakdown");
-      breakdown.innerHTML = answers
-        .map(
-          (a, i) =>
-            `<div class="summary-item"><strong>Q${i + 1}:</strong> ${a.chosenText} — <strong>${a.points}/${a.maxPts} pts</strong></div>`
-        )
-        .join("");
-    }
-
-    function restartGame() {
-      currentIndex = 0;
-      totalPoints = 0;
-      answers = [];
-      document.getElementById("summaryCard").classList.add("hidden");
-      document.getElementById("quizCard").classList.remove("hidden");
-      renderQuestion();
-      updateMap();
-    }
-
-    document.getElementById("nextBtn").addEventListener("click", () => {
-      if (currentIndex < QUESTIONS.length - 1) {
-        currentIndex++;
-        renderQuestion();
-      } else {
-        showSummary();
-      }
-    });
-
-    document.getElementById("restartBtnTop").addEventListener("click", restartGame);
-    document.getElementById("playAgainBtn").addEventListener("click", restartGame);
-
-    // Initialize
-    renderQuestion();
-    updateMap();
-  </script>
-</body>
-</html>
+    // --- Destination Point Calculator ---
+    function pointOnRing(latDeg, lngDeg, distanceKm, bearingDeg) {
+      const R = 6371;
+      const brng = (bearingDeg * Math.PI) / 180;
+      const lat1 = (latDeg * Math.PI) / 180;
+      cons
