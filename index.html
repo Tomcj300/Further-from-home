@@ -2,74 +2,128 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Farther From Home — Pointless Adventure</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Farther From Home</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #22c55e;
-      --warn: #f59e0b;
-      --border: rgba(148, 163, 184, 0.2);
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      padding-bottom: 32px;
-    }
-    header {
-      padding: 16px 16px 12px;
-      background: linear-gradient(180deg, #172554 0%, var(--bg) 100%);
-      border-bottom: 1px solid var(--border);
-    }
-    header h1 { margin: 0 0 4px; font-size: 1.25rem; }
-    header p { margin: 0; font-size: 0.875rem; color: var(--muted); }
-    main { max-width: 640px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
+    header { padding: 14px 16px; background: #172554; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 4px 0 0; color: #cbd5e1; font-size: 0.85rem; }
+    main { max-width: 640px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    .card { background: #1e293b; border-radius: 14px; padding: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    button, select, input[type="text"] {
-      font: inherit; border-radius: 12px; border: 1px solid var(--border);
-      padding: 10px 14px; background: var(--card-2); color: var(--text);
-    }
-    input[type="text"] { flex: 1; min-width: 180px; background: rgba(15, 23, 42, 0.75); }
-    button.primary { background: var(--accent); color: #082f49; border-color: transparent; font-weight: 700; }
-    button.scale-btn.active { background: var(--accent-2); color: #052e16; border-color: transparent; font-weight: 700; }
-    #map { width: 100%; height: 290px; border-radius: 12px; overflow: hidden; background: #0b1220; }
-    .status { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    .stat { background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
-    .stat .val { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
-    .stat .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
-    .q-progress { font-size: 0.8rem; color: var(--accent); font-weight: 700; text-transform: uppercase; }
-    .q-text { font-size: 1.08rem; font-weight: 700; margin: 6px 0 12px; }
-    .answer-form { display: flex; gap: 8px; flex-wrap: wrap; }
-    .feedback { margin-top: 12px; font-size: 0.9rem; background: rgba(15, 23, 42, 0.55); border-radius: 10px; padding: 10px 12px; border-left: 3px solid var(--accent-2); }
-    .feedback.wrong { border-left-color: var(--warn); }
-    .dest-banner { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4); border-radius: 12px; padding: 12px; margin: 10px 0 12px; }
-    .hidden { display: none !important; }
-    .summary-item { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
-    .summary-item:last-child { border-bottom: none; }
+    .between { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, select, input { font: inherit; border-radius: 10px; border: 1px solid #475569; padding: 10px 12px; background: #334155; color: #f8fafc; }
+    input { flex: 1; min-width: 180px; background: #0f172a; }
+    .primary { background: #38bdf8; color: #082f49; border: none; font-weight: 700; }
+    .active { background: #22c55e; color: #052e16; border: none; font-weight: 700; }
+    #map { height: 260px; border-radius: 10px; background: #0b1220; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; text-align: center; }
+    .stat { background: #0f172a; border-radius: 10px; padding: 8px; }
+    .stat b { display: block; font-size: 1.1rem; color: #38bdf8; }
+    .msg { margin-top: 10px; padding: 10px; border-radius: 10px; background: #0f172a; border-left: 3px solid #22c55e; font-size: 0.9rem; }
+    .msg.bad { border-left-color: #f59e0b; }
+    .hide { display: none; }
   </style>
 </head>
 <body>
   <header>
     <h1>Farther From Home</h1>
-    <p>Type the most uncommon correct answer to earn up to 10 pts per question and travel further from home.</p>
+    <p>Rarer correct answers = up to 10 pts &amp; further travel.</p>
   </header>
-
   <main>
     <section class="card">
-      <div class="row-between" style="margin-bottom: 10px;">
-        <strong>1. Set Your Home</strong>
+      <div class="between" style="margin-bottom:8px">
+        <strong>1. Home &amp; Scale</strong>
         <div class="row">
-          <button id="scale1" class="scale-btn" type="button">1 pt = 1 km</button
+          <button id="s1" type="button">1 pt = 1 km</button>
+          <button id="s25" type="button" class="active">1 pt = 25 km</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="gps" type="button" class="primary">Use My GPS</button>
+        <select id="city">
+          <option value="51.5074,-0.1278,London, UK">London, UK</option>
+          <option value="40.7128,-74.0060,New York, USA">New York, USA</option>
+          <option value="35.6762,139.6503,Tokyo, Japan">Tokyo, Japan</option>
+          <option value="48.8566,2.3522,Paris, France">Paris, France</option>
+        </select>
+      </div>
+      <div id="locStatus" style="margin-top:8px;color:#94a3b8;font-size:0.85rem">Home: London, UK</div>
+    </section>
+
+    <section class="card">
+      <div id="map"></div>
+      <div class="stats">
+        <div class="stat"><b id="pts">0</b><small>POINTS</small></div>
+        <div class="stat"><b id="rad">0 km</b><small>RADIUS</small></div>
+        <div class="stat"><b id="cnt">0/5</b><small>ANSWERED</small></div>
+      </div>
+    </section>
+
+    <section id="quiz" class="card">
+      <div class="between"><small id="qNum" style="color:#38bdf8;font-weight:700"></small><small style="color:#94a3b8">10=rare · 1=common · 0=wrong</small></div>
+      <h2 id="qText" style="margin:8px 0 12px;font-size:1.05rem"></h2>
+      <form id="form" class="row">
+        <input id="ans" type="text" placeholder="Type your answer..." autocomplete="off" />
+        <button type="submit" class="primary">Submit</button>
+      </form>
+      <div id="fb" class="msg hide"></div>
+      <div class="between" style="margin-top:12px">
+        <button id="rst" type="button">Restart</button>
+        <button id="nxt" type="button" class="primary hide">Next</button>
+      </div>
+    </section>
+
+    <section id="done" class="card hide">
+      <div class="between"><h2 style="margin:0">Journey Complete</h2><button id="again" type="button" class="primary">Play Again</button></div>
+      <p id="sumText" style="color:#cbd5e1"></p>
+      <div id="dest" class="msg">Finding a town along your ring...</div>
+      <div id="list" style="margin-top:10px;font-size:0.9rem"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const QS = [
+      { q: "European country starting with S?", a: { spain:1, sweden:2, switzerland:2, serbia:5, slovakia:6, slovenia:7, "san marino":10 }, al: { espana:"spain", swiss:"switzerland", schweiz:"switzerland" } },
+      { q: "Element with a single-letter symbol?", a: { hydrogen:1, oxygen:1, carbon:2, nitrogen:2, sulfur:4, phosphorus:5, fluorine:6, iodine:6, potassium:6, uranium:7, boron:8, tungsten:9, vanadium:9, yttrium:10 }, al: { h:"hydrogen", o:"oxygen", c:"carbon", n:"nitrogen", s:"sulfur", sulphur:"sulfur", p:"phosphorus", f:"fluorine", i:"iodine", k:"potassium", u:"uranium", b:"boron", w:"tungsten", v:"vanadium", y:"yttrium" } },
+      { q: "UK city starting with B?", a: { birmingham:1, bristol:2, belfast:3, brighton:3, bath:4, bradford:5, bangor:10 }, al: { brum:"birmingham", "brighton and hove":"brighton" } },
+      { q: "Planet in our Solar System?", a: { earth:1, mars:1, jupiter:2, saturn:2, venus:3, mercury:4, uranus:5, neptune:7 }, al: { terra:"earth" } },
+      { q: "Colour of the rainbow?", a: { red:1, blue:1, yellow:2, green:2, orange:3, violet:6, indigo:9 }, al: { r:"red", o:"orange", y:"yellow", g:"green", b:"blue", i:"indigo", v:"violet", purple:"violet" } }
+    ];
+
+    const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
+    const dist = (a, b) => {
+      if (Math.abs(a.length - b.length) > 2) return 9;
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+        d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+      return d[a.length][b.length];
+    };
+    function scoreAns(q, raw) {
+      const k = norm(raw);
+      if (!k) return 0;
+      if (k in q.a) return q.a[k];
+      if (q.al && k in q.al && q.al[k] in q.a) return q.a[q.al[k]];
+      const maxE = k.length >= 7 ? 2 : k.length >= 5 ? 1 : 0;
+      if (!maxE) return 0;
+      let best = 0, bd = 9;
+      for (const [ans, pts] of Object.entries(q.a)) { const d = dist(k, ans); if (d <= maxE && d < bd) { bd = d; best = pts; } }
+      if (q.al) for (const [al, target] of Object.entries(q.al)) { const d = dist(k, al); if (d <= maxE && d < bd && target in q.a) { bd = d; best = q.a[target]; } }
+      return best;
+    }
+
+    let home = { lat: 51.5074, lng: -0.1278, name: "London, UK" }, scale = 25, idx = 0, total = 0, log = [], locked = false;
+    let map, marker, circle, destMarker;
+    if (window.L) {
+      map = L.map("map").setView([home.lat, home.lng], 7);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
+      marker = L.marker([home.lat, home.lng]).addTo(map);
+      circle = L.circle([home.lat, home.lng], { radius: 0 }).addTo(map);
+    }
+
+    function draw() {
+      
