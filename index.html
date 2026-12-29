@@ -73,7 +73,7 @@
       <div class="stats">
         <div class="stat"><b id="pts">0</b><small>POINTS</small></div>
         <div class="stat"><b id="rad">0 km</b><small>RADIUS</small></div>
-        <div class="stat"><b id="cnt">0/5</b><small>ANSWERED</small></div>
+        <div class="stat"><b id="cnt">0/0</b><small>ANSWERED</small></div>
       </div>
     </section>
 
@@ -82,9 +82,9 @@
         <small id="qNum" style="color:var(--accent);font-weight:700"></small>
         <small id="qPoolNote" style="color:var(--muted)"></small>
       </div>
-      <h2 id="qText" style="margin:8px 0 12px;font-size:1.05rem"></h2>
+      <h2 id="qText" style="margin:8px 0 12px;font-size:1.05rem">Loading questions...</h2>
       <form id="form" class="row">
-        <input id="ans" type="text" placeholder="Type your answer..." autocomplete="off" />
+        <input id="ans" type="text" placeholder="Type your answer..." autocomplete="off" disabled />
         <button type="submit" class="primary">Submit</button>
       </form>
       <div id="dymBox" class="dym-box hide">
@@ -125,13 +125,13 @@
       <div id="popupArt" class="transport-art"></div>
       <div id="popupTitle" style="font-size:.9rem;color:var(--muted);margin-bottom:4px"></div>
       <div id="popupNote" style="color:var(--muted);font-size:.82rem;margin-bottom:12px"></div>
-        <div class="between">
+      <div class="between">
         <button id="popupRestart" type="button">Restart</button>
         <button id="popupNext" type="button" class="primary">Next</button>
       </div>
     </div>
   </div>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const TRANSPORT = {
       0:  { name:"traffic jam",   article:"a",  label:"Traffic jam (0 km/h)",       speedKmh:0,    glyph:"JAM" },
@@ -147,41 +147,25 @@
       10: { name:"Concorde",      article:"a",  label:"Concorde (2,150 km/h)",      speedKmh:2150, glyph:"MACH 2" }
     };
 
+    const QUESTIONS_URL = "questions.json";
+    const PER_DAY = 5, REPEAT_AFTER_DAYS = 7;
+    const FIRST_DAY = Date.UTC(2026, 0, 1);
+    // UK calendar date (YYYY-MM-DD), so the set changes at UK midnight for every player
+    const ukDate = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/London", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+    let quizDate = ukDate();
+    let QS = [], maxTotal = 0;
+
     const tierClass = s => s <= 0 ? "tier-red" : s <= 4 ? "tier-amber" : s <= 8 ? "tier-green" : "tier-purple";
-    const totalTierClass = p => p <= 14 ? "tier-red" : p <= 25 ? "tier-amber" : p <= 35 ? "tier-green" : "tier-purple";
+    // Same bands as the old 14/25/35 out of 50, as proportions of whatever the maximum is
+    const totalTierClass = p => {
+      const r = maxTotal ? p / maxTotal : 0;
+      return r <= 0.28 ? "tier-red" : r <= 0.5 ? "tier-amber" : r <= 0.7 ? "tier-green" : "tier-purple";
+    };
 
     const makeTransportSvg = (score, hex) => {
       const t = TRANSPORT[score] || TRANSPORT[0];
       return `<svg viewBox="0 0 360 140" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="140" fill="#0b1220"/><line x1="18" y1="112" x2="342" y2="112" stroke="${hex}" stroke-width="3" stroke-dasharray="8 8" opacity=".65"/><rect x="108" y="34" width="144" height="54" rx="12" fill="none" stroke="${hex}" stroke-width="2.5"/><text x="180" y="68" text-anchor="middle" fill="${hex}" font-size="22" font-family="system-ui,sans-serif" font-weight="800">${t.glyph}</text><text x="180" y="132" text-anchor="middle" fill="#e2e8f0" font-size="13" font-family="system-ui,sans-serif" font-weight="700">${t.label}</text></svg>`;
     };
-
-    const QS = [
-      {
-        q: "Name a chemical element with a single-letter symbol.",
-        a: { hydrogen:1, oxygen:1, carbon:2, nitrogen:2, sulfur:4, phosphorus:5, fluorine:6, iodine:6, potassium:6, uranium:7, boron:8, tungsten:9, vanadium:9, yttrium:10 },
-        al: { h:"hydrogen", o:"oxygen", c:"carbon", n:"nitrogen", s:"sulfur", sulphur:"sulfur", p:"phosphorus", f:"fluorine", i:"iodine", k:"potassium", u:"uranium", b:"boron", w:"tungsten", v:"vanadium", y:"yttrium" }
-      },
-      {
-        q: "Name a European capital city.",
-        a: { london:1, paris:1, rome:2, madrid:2, berlin:2, amsterdam:3, dublin:3, lisbon:4, vienna:4, brussels:4, athens:5, prague:5, warsaw:6, budapest:6, stockholm:6, oslo:7, copenhagen:7, helsinki:7, reykjavik:8, bucharest:8, sofia:8, zagreb:9, tallinn:9, riga:9, vilnius:9, bratislava:9, belgrade:9, kyiv:8, kiev:8, minsk:9, chisinau:10, tirana:10, sarajevo:10, skopje:10, podgorica:10, valletta:10, luxembourg:10, monaco:10, "andorra la vella":10 },
-        al: { roma:"rome", munchen:"munich", lisboa:"lisbon", wien:"vienna", praag:"prague", warszawa:"warsaw", kobenhavn:"copenhagen", andorra:"andorra la vella" }
-      },
-      {
-        q: "Name a river in the world.",
-        a: { nile:1, amazon:1, thames:2, danube:3, rhine:3, mississippi:3, seine:4, yangtze:4, ganges:5, mekong:5, volga:6, tigris:6, euphrates:6, severn:7, rhone:7, po:7, elbe:8, tagus:8, colorado:8, congo:9, zambezi:9, orinoco:9, shannon:10, liffey:10, clyde:10, tiber:10, loire:9, douro:10, vistula:10, murray:10, niger:8, parana:9, indus:6, brahmaputra:7, "rio grande":7, missouri:7, ohio:8, murrumbidgee:10, trent:8, avon:8, medway:9, dnieper:9, don:9, pechora:10 },
-        al: { "river thames":"thames", "river nile":"nile", "amazon river":"amazon" }
-      },
-      {
-        q: "Name a sovereign country in Asia.",
-        a: { china:1, india:1, japan:1, "south korea":2, thailand:3, vietnam:3, indonesia:4, turkey:4, "saudi arabia":5, pakistan:5, philippines:5, malaysia:6, israel:6, iran:6, nepal:7, "sri lanka":7, qatar:7, singapore:8, mongolia:8, jordan:8, oman:9, cambodia:9, laos:9, bhutan:10, brunei:10, "timor leste":10, "east timor":10, kuwait:8, bahrain:9, armenia:10, georgia:9, kazakhstan:7, uzbekistan:8, "north korea":5, bangladesh:4, iraq:6, lebanon:8, cyprus:8, maldives:9, myanmar:6, burma:6 },
-        al: { korea:"south korea", rok:"south korea", uae:"united arab emirates", turkiye:"turkey", dprk:"north korea" }
-      },
-      {
-        q: "Name a dog breed.",
-        a: { labrador:1, poodle:2, bulldog:2, beagle:3, boxer:3, husky:3, pug:4, dachshund:4, rottweiler:4, "golden retriever":5, "german shepherd":5, chihuahua:5, collie:6, spaniel:6, corgi:6, dalmatian:7, akita:7, samoyed:8, whippet:8, greyhound:8, basenji:9, borzoi:9, saluki:9, komondor:10, "irish wolfhound":10, schipperke:10, terrier:4, mastiff:7, shiba:8, "french bulldog":2, "cocker spaniel":5, "jack russell":4, doberman:6, "bernese mountain dog":7, weimaraner:8, bloodhound:8, "bearded collie":9, "saint bernard":7, "basset hound":7, malamute:7 },
-        al: { lab:"labrador", "labrador retriever":"labrador", alsatian:"german shepherd", doxie:"dachshund", "border collie":"collie", "shiba inu":"shiba", frenchie:"french bulldog" }
-      }
-    ];
 
     const PRIMARY_FACTS = {
       london: "1863 Tube pioneer - world's first underground railway, plus a medieval square mile with its own mayor.",
@@ -202,7 +186,7 @@
       return first.length > 170 ? first.slice(0, 167).trim() + "..." : first;
     };
 
-    const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
+    const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
     const dist = (a, b) => {
       if (Math.abs(a.length - b.length) > 3) return 9;
       const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -212,15 +196,69 @@
       return d[a.length][b.length];
     };
 
+    // Converts questions.json into { q, a:{answer:points}, al:{alias:answer} }
+    function parseQuestions(data) {
+      const items = Array.isArray(data) ? data : data.questions;
+      if (!Array.isArray(items) || !items.length) throw new Error("no questions found");
+      return items.map((item, n) => {
+        const q = item.question || item.q;
+        const source = item.answers || item.a;
+        if (!q || !source) throw new Error(`question ${n + 1} needs "question" and "answers"`);
+        const a = Object.create(null), al = Object.create(null);
+        const addAlias = (alias, target) => { al[norm(alias)] = norm(target); };
+        const rows = Array.isArray(source)
+          ? source.map(x => [x.answer, x.points ?? x.score, x.aliases])
+          : Object.entries(source).map(([name, p]) => [name, p]);
+        for (const [name, rawPts, aliases] of rows) {
+          const p = Number(rawPts);
+          if (!name || !Number.isInteger(p) || p < 0 || p > 10) throw new Error(`question ${n + 1}: "${name}" needs points from 0 to 10`);
+          a[norm(name)] = p;
+          (aliases || []).forEach(alias => addAlias(alias, name));
+        }
+        Object.entries(item.aliases || item.al || {}).forEach(([alias, target]) => addAlias(alias, target));
+        if (!Object.keys(a).length) throw new Error(`question ${n + 1} has no answers`);
+        return { id:item.id || q, q, a, al };
+      });
+    }
+
+    // Small seeded random generator: the same day always gives the same numbers
+    function seededRandom(seed) {
+      return () => {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Replays every day up to the given date, leaving out anything asked in the previous 6 days
+    function pickDaily(bank, date) {
+      const today = Math.round((Date.parse(date) - FIRST_DAY) / 86400000);
+      const lastUsed = new Map();
+      let picks = [];
+      for (let day = 0; day <= today; day++) {
+        const rand = seededRandom(day + 1);
+        const shuffled = bank.map(q => ({ q, r:rand() })).sort((x, y) => x.r - y.r).map(x => x.q);
+        const last = q => lastUsed.has(q.id) ? lastUsed.get(q.id) : -Infinity;
+        const fresh = shuffled.filter(q => day - last(q) >= REPEAT_AFTER_DAYS);
+        // Only used if the bank is too small: fill up with the longest-unused questions
+        const rest = shuffled.filter(q => day - last(q) < REPEAT_AFTER_DAYS).sort((x, y) => last(x) - last(y));
+        picks = fresh.concat(rest).slice(0, PER_DAY);
+        picks.forEach(q => lastUsed.set(q.id, day));
+      }
+      return picks;
+    }
+
     function findSuggestion(q, raw) {
       const k = norm(raw);
-      if (!k || k.length < 4) return null;
+      if (!k) return null;
       if (k in q.a) return { key:k, score:q.a[k], exact:true };
-      if (q.al && k in q.al && q.al[k] in q.a) return { key:q.al[k], score:q.a[q.al[k]], exact:true };
+      if (k in q.al && q.al[k] in q.a) return { key:q.al[k], score:q.a[q.al[k]], exact:true };
+      if (k.length < 4) return null;
       const maxE = k.length >= 9 ? 3 : k.length >= 6 ? 2 : 1;
       let bestKey = null, bestScore = 0, bestDist = 9;
       for (const [ans, pts] of Object.entries(q.a)) { const d = dist(k, ans); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = ans; bestScore = pts; } }
-      if (q.al) for (const [al, target] of Object.entries(q.al)) { if (!(target in q.a)) continue; const d = dist(k, al); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = target; bestScore = q.a[target]; } }
+      for (const [al, target] of Object.entries(q.al)) { if (!(target in q.a)) continue; const d = dist(k, al); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = target; bestScore = q.a[target]; } }
       return bestKey ? { key:bestKey, score:bestScore, exact:false } : null;
     }
 
@@ -256,7 +294,7 @@
     function draw() {
       const km = total * scale;
       pts.textContent = total; rad.textContent = km + " km"; cnt.textContent = log.length + "/" + QS.length;
-      qPoolNote.textContent = `${Object.keys(QS[idx].a).length} distinct answers`;
+      qPoolNote.textContent = QS[idx] ? `${Object.keys(QS[idx].a).length} distinct answers` : "";
       if (!map) return;
       marker.setLatLng([home.lat, home.lng]);
       circle.setLatLng([home.lat, home.lng]).setRadius(km * 1000);
@@ -265,6 +303,7 @@
     }
 
     function showQ() {
+      if (!QS.length) return;
       locked = false; pendingDym = null;
       ans.value = ""; ans.disabled = false;
       dymBox.classList.add("hide"); fb.classList.add("hide");
@@ -278,7 +317,7 @@
       const cls = tierClass(score);
       const hex = score <= 0 ? "#ef4444" : score <= 4 ? "#f59e0b" : score <= 8 ? "#22c55e" : "#a855f7";
       popupPts.className = `transport-badge ${cls}`;
-      popupPts.textContent = `+${score} pts`;
+      popupPts.textContent = `+
       popupKm.textContent = `+${score * scale} km`;
       popupVerdict.className = `verdict ${cls}`;
       popupVerdict.style.cssText = "padding:6px 10px;border-radius:8px;border-left:4px solid;";
@@ -316,7 +355,7 @@
 
     form.onsubmit = e => {
       e.preventDefault();
-      if (locked || pendingDym) return;
+      if (!QS.length || locked || pendingDym) return;
       const raw = ans.value.trim();
       if (!raw) return;
       const match = findSuggestion(QS[idx], raw);
@@ -385,14 +424,14 @@
           const place = a.city || a.town || a.village || a.county;
           if (place) {
             const full = place + (a.country ? ", " + a.country : "");
-            dest.innerHTML = `<b>You got to:</b> ${full} (${total}/50 pts)`;
+            dest.innerHTML = `<b>You got to:</b> ${full} (${total}/${maxTotal} pts)`;
             if (map) { if (destMarker) map.removeLayer(destMarker); destMarker = L.marker([pt.lat, pt.lng]).addTo(map).bindPopup(full).openPopup(); }
             await Promise.all([loadPlaceMedia(place), loadTravelBreakdown(pt, full)]);
             return;
           }
         } catch {}
       }
-      dest.innerHTML = `<b>You got to:</b> ${km} km out - open water/unmapped (${total}/50 pts)`;
+      dest.innerHTML = `<b>You got to:</b> ${km} km out - open water/unmapped (${total}/${maxTotal} pts)`;
       placeFact.textContent = "No notable fact available for this coordinate.";
       routeInfo.textContent = `Estimated ferry/open-water time: ~${fmtDuration(km / TRANSPORT[4].speedKmh + 1)}.`;
     }
@@ -403,13 +442,14 @@
       else {
         quiz.classList.add("hide"); done.classList.remove("hide");
         const km = total * scale;
-        sumText.textContent = `${total}/50 pts from ${home.name} (${km} km radius).`;
+        sumText.textContent = `${total}/${maxTotal} pts from ${home.name} (${km} km radius).`;
         list.innerHTML = log.map((x, i) => `<div>Q${i+1}: ${x.a} - <b>${x.p}/10</b> (${TRANSPORT[x.p].label})</div>`).join("");
         findTown(km);
       }
     }
 
     function reset() {
+      if (ukDate() !== quizDate) { location.reload(); return; }
       popupBackdrop.classList.add("hide");
       idx = 0; total = 0; log = [];
       if (map) {
@@ -424,7 +464,20 @@
     popupRestart.onclick = reset;
     rst.onclick = reset;
     again.onclick = reset;
-    showQ();
+
+    async function loadQuestions() {
+      try {
+        const r = await fetch(QUESTIONS_URL, { cache:"no-cache" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        quizDate = ukDate();
+        QS = pickDaily(parseQuestions(await r.json()), quizDate);
+        maxTotal = QS.reduce((sum, q) => sum + Math.max(...Object.values(q.a)), 0);
+        showQ();
+      } catch (err) {
+        qText.textContent = `Couldn't load questions.json: ${err.message}`;
+      }
+    }
+    loadQuestions();
   </script>
 </body>
 </html>
