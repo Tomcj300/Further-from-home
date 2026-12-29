@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Farther From Home — Daily Trivia Adventure</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --border: rgba(148, 163, 184, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 32px;
+    }
+
+    header {
+      padding: 16px 16px 12px;
+      background: linear-gradient(180deg, #172554 0%, var(--bg) 100%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      margin: 0 0 4px;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button, select {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      background: var(--card-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    button.primary:active {
+      transform: scale(0.98);
+    }
+
+    button.scale-btn.active {
+      background: var(--accent-2);
+      color: #052e16;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    #map {
+      width: 100%;
+      height: 290px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b1220;
+    }
+
+    .status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat .val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .stat .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .q-progress {
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .q-text {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin: 6px 0 12px;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .opt-btn.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+    }
+
+    .opt-btn.best {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: var(--accent-2);
+    }
+
+    .pts-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--card-2);
+      color: var(--text);
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+
+    .feedback {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent-2);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .summary-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    .summary-item:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Farther From Home</h1>
+    <p>Answer 5 questions to earn points and push your adventure ring further from home.</p>
+  </header>
+
+  <main>
+    <!-- Home Location & Scale Controls -->
+    <section class="card">
+      <div class="row-between" style="margin-bottom: 10px;">
+        <strong>1. Set Your Home</strong>
+        <div class="row">
+          <button id="scale1" class="scale-btn active" type="button">1 pt = 1 km</button>
+          <button id="scale25" class="scale-btn" type="button">1 pt = 25 km</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="gpsBtn" class="primary" type="button">Use My GPS Location</button>
+        <select id="citySelect" aria-label="Fallback city">
+          <option value="51.5074,-0.1278,London, UK">Fallback: London, UK</option>
+          <option value="40.7128,-74.0060,New York, USA">Fallback: New York, USA</option>
+          <option value="35.6762,139.6503,Tokyo, Japan">Fallback: Tokyo, Japan</option>
+          <option value="-33.8688,151.2093,Sydney, Australia">Fallback: Sydney, Australia</option>
+          <option value="48.8566,2.3522,Paris, France">Fallback: Paris, France</option>
+        </select>
+      </div>
+      <div id="locationStatus" class="status">Currently centered on fallback city: London, UK.</div>
+    </section>
+
+    <!-- Map + Live Distance Stats -->
+    <section class="card">
+      <div id="map"></div>
+      <div class="stats">
+        <div class="stat">
+          <div id="statPoints" class="val">0</div>
+          <div class="lbl">Total Points</div>
+        </div>
+        <div class="stat">
+          <div id="statRadius" class="val">0 km</div>
+          <div class="lbl">Adventure Radius</div>
+        </div>
+        <div class="stat">
+          <div id="statAnswered" class="val">0/5</div>
+          <div class="lbl">Answered</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz Card -->
+    <section id="quizCard" class="card">
+      <div class="row-between">
+        <span id="qProgress" class="q-progress">Question 1 of 5</span>
+        <span style="font-size: 0.78rem; color: var(--muted);">Best answer earns most points</span>
+      </div>
+      <div id="qText" class="q-text"></div>
+      <div id="optionsContainer" class="options"></div>
+      <div id="feedbackBox" class="feedback hidden"></div>
+      <div class="row-between" style="margin-top: 12px;">
+        <button id="restartBtnTop" type="button">Restart</button>
+        <button id="nextBtn" class="primary hidden" type="button">Next Question</button>
+      </div>
+    </section>
+
+    <!-- Summary Card -->
+    <section id="summaryCard" class="card hidden">
+      <div class="row-between">
+        <h2 style="margin: 0; font-size: 1.15rem;">Journey Complete</h2>
+        <button id="playAgainBtn" class="primary" type="button">Play Again</button>
+      </div>
+      <p id="summaryHeadline" style="margin: 8px 0 12px; color: var(--muted);"></p>
+      <div id="summaryBreakdown"></div>
+    </section>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    // --- Sample 5-Question Pack (best answers get highest points) ---
+    const QUESTIONS = [
+      {
+        question: "Which everyday item is best for quickly purifying suspect trail water in an emergency?",
+        options: [
+          { text: "Boiling it vigorously for at least 1 minute", points: 100 },
+          { text: "Running it through a clean cotton t-shirt", points: 35 },
+          { text: "Adding a pinch of table salt", points: 10 },
+          { text: "Leaving it in the shade for an hour", points: 0 }
+        ],
+        note: "Boiling kills bacteria, viruses, and parasites reliably. A t-shirt only filters debris."
+      },
+      {
+        question: "Which city lies closest to the Prime Meridian (0° longitude)?",
+        options: [
+          { text: "Accra, Ghana", points: 100 },
+          { text: "Madrid, Spain", points: 65 },
+          { text: "Dublin, Ireland", points: 30 },
+          { text: "Rome, Italy", points: 10 }
+        ],
+        note: "Accra sits very close to 0° longitude, just west of the Greenwich line."
+      },
+      {
+        question: "You lose your compass in the Northern Hemisphere on a sunny afternoon. Which direction does your shadow point around midday?",
+        options: [
+          { text: "Roughly North", points: 100 },
+          { text: "Roughly East", points: 35 },
+          { text: "Roughly West", points: 35 },
+          { text: "Roughly South", points: 0 }
+        ],
+        note: "At solar noon in the Northern Hemisphere, the sun is in the south, casting shadows northward."
+      },
+      {
+        question: "Which material keeps you warmest when wet during a surprise rainstorm?",
+        options: [
+          { text: "Merino wool", points: 100 },
+          { text: "Synthetic fleece", points: 80 },
+          { text: "Down feathers", points: 25 },
+          { text: "Cotton", points: 0 }
+        ],
+        note: "Wool and synthetics retain insulating loft when damp; cotton and untreated down lose warmth quickly."
+      },
+      {
+        question: "Which of these is the longest river in the world by standard textbook rankings?",
+        options: [
+          { text: "The Nile", points: 100 },
+          { text: "The Amazon", points: 90 },
+          { text: "The Yangtze", points: 45 },
+          { text: "The Danube", points: 15 }
+        ],
+        note: "The Nile (~6,650 km) and Amazon (~6,400–6,992 km depending on source) are neck-and-neck, so both earn high distance!"
+      }
+    ];
+
+    // --- State ---
+    let home = { lat: 51.5074, lng: -0.1278, label: "London, UK" };
+    let kmPerPoint = 1;
+    let currentIndex = 0;
+    let totalPoints = 0;
+    let answers = [];
+    let answeredCurrent = false;
+
+    // --- Leaflet Map Setup ---
+    const map = L.map("map", { zoomControl: true }).setView([home.lat, home.lng], 10);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    let homeMarker = L.marker([home.lat, home.lng]).addTo(map).bindPopup("Home: " + home.label);
+    let radiusCircle = L.circle([home.lat, home.lng], {
+      radius: 0,
+      color: "#38bdf8",
+      weight: 2.5,
+      fillColor: "#38bdf8",
+      fillOpacity: 0.16
+    }).addTo(map);
+
+    function updateMap() {
+      const radiusKm = totalPoints * kmPerPoint;
+      const radiusMeters = radiusKm * 1000;
+
+      homeMarker.setLatLng([home.lat, home.lng]).setPopupContent(`Home: ${home.label}`);
+      radiusCircle.setLatLng([home.lat, home.lng]).setRadius(radiusMeters);
+
+      if (radiusMeters > 0) {
+        map.fitBounds(radiusCircle.getBounds(), { padding: [24, 24], maxZoom: 13 });
+      } else {
+        map.setView([home.lat, home.lng], kmPerPoint === 1 ? 10 : 6);
+      }
+
+      document.getElementById("statPoints").textContent = totalPoints;
+      document.getElementById("statRadius").textContent = `${radiusKm.toLocaleString()} km`;
+      document.getElementById("statAnswered").textContent = `${answers.length}/${QUESTIONS.length}`;
+    }
+
+    function setHome(lat, lng, label) {
+      home = { lat, lng, label };
+      document.getElementById("locationStatus").textContent = `Home set to: ${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      updateMap();
+    }
+
+    // --- GPS & Fallback Controls ---
+    document.getElementById("gpsBtn").addEventListener("click", () => {
+      const status = document.getElementById("locationStatus");
+      if (!navigator.geolocation) {
+        status.textContent = "Geolocation is not supported by this browser. Use the fallback city menu.";
+        return;
+      }
+      status.textContent = "Requesting your GPS location...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setHome(pos.coords.latitude, pos.coords.longitude, "Your GPS Location");
+        },
+        (err) => {
+          status.textContent = `GPS unavailable (${err.message}). Staying on fallback city: ${home.label}.`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    document.getElementById("citySelect").addEventListener("change", (e) => {
+      const parts = e.target.value.split(",");
+      const lat = parseFloat(parts[0]);
+      const lng = parseFloat(parts[1]);
+      const label = parts.slice(2).join(",");
+      setHome(lat, lng, label);
+    });
+
+    document.getElementById("scale1").addEventListener("click", () => {
+      kmPerPoint = 1;
+      document.getElementById("scale1").classList.add("active");
+      document.getElementById("scale25").classList.remove("active");
+      updateMap();
+    });
+
+    document.getElementById("scale25").addEventListener("click", () => {
+      kmPerPoint = 25;
+      document.getElementById("scale25").classList.add("active");
+      document.getElementById("scale1").classList.remove("active");
+      updateMap();
+    });
+
+    // --- Quiz Logic ---
+    function renderQuestion() {
+      answeredCurrent = false;
+      const q = QUESTIONS[currentIndex];
+      document.getElementById("qProgress").textContent = `Question ${currentIndex + 1} of ${QUESTIONS.length}`;
+      document.getElementById("qText").textContent = q.question;
+      document.getElementById("feedbackBox").classList.add("hidden");
+      document.getElementById("nextBtn").classList.add("hidden");
+
+      const container = document.getElementById("optionsContainer");
+      container.innerHTML = "";
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.innerHTML = `<span>${opt.text}</span><span class="pts-badge hidden"></span>`;
+        btn.addEventListener("click", () => selectAnswer(idx));
+        container.appendChild(btn);
+      });
+    }
+
+    function selectAnswer(idx) {
+      if (answeredCurrent) return;
+      answeredCurrent = true;
+
+      const q = QUESTIONS[currentIndex];
+      const chosen = q.options[idx];
+      const maxPts = Math.max(...q.options.map((o) => o.points));
+
+      totalPoints += chosen.points;
+      answers.push({
+        question: q.question,
+        chosenText: chosen.text,
+        points: chosen.points,
+        maxPts
+      });
+
+      const buttons = document.querySelectorAll("#optionsContainer .opt-btn");
+      buttons.forEach((btn, i) => {
+        btn.disabled = true;
+        const badge = btn.querySelector(".pts-badge");
+        badge.textContent = `+${q.options[i].points} pts`;
+        badge.classList.remove("hidden");
+        if (i === idx) btn.classList.add("selected");
+        if (q.options[i].points === maxPts) btn.classList.add("best");
+      });
+
+      const fb = document.getElementById("feedbackBox");
+      fb.textContent = `You earned +${chosen.points} pts (+${chosen.points * kmPerPoint} km). ${q.note}`;
+      fb.classList.remove("hidden");
+
+      const nextBtn = document.getElementById("nextBtn");
+      nextBtn.textContent = currentIndex === QUESTIONS.length - 1 ? "See Summary" : "Next Question";
+      nextBtn.classList.remove("hidden");
+
+      updateMap();
+    }
+
+    function showSummary() {
+      document.getElementById("quizCard").classList.add("hidden");
+      const summaryCard = document.getElementById("summaryCard");
+      summaryCard.classList.remove("hidden");
+
+      const radiusKm = totalPoints * kmPerPoint;
+      document.getElementById("summaryHeadline").textContent =
+        `You scored ${totalPoints} points from ${home.label}, reaching a ${radiusKm.toLocaleString()} km radius (${kmPerPoint} km/pt mode).`;
+
+      const breakdown = document.getElementById("summaryBreakdown");
+      breakdown.innerHTML = answers
+        .map(
+          (a, i) =>
+            `<div class="summary-item"><strong>Q${i + 1}:</strong> ${a.chosenText} — <strong>${a.points}/${a.maxPts} pts</strong></div>`
+        )
+        .join("");
+    }
+
+    function restartGame() {
+      currentIndex = 0;
+      totalPoints = 0;
+      answers = [];
+      document.getElementById("summaryCard").classList.add("hidden");
+      document.getElementById("quizCard").classList.remove("hidden");
+      renderQuestion();
+      updateMap();
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (currentIndex < QUESTIONS.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        showSummary();
+      }
+    });
+
+    document.getElementById("restartBtnTop").addEventListener("click", restartGame);
+    document.getElementById("playAgainBtn").addEventListener("click", restartGame);
+
+    // Initialize
+    renderQuestion();
+    updateMap();
+  </script>
+</body>
+</html>
