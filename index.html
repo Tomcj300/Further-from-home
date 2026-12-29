@@ -89,28 +89,64 @@
       </form>
       <div id="dymBox" class="dym-box hide">
         <div id="dymText" style="font-weight:700;margin-bottom:8px"></div>
+        <div class="row">
+          <button id="dymYes" type="button" class="primary">Yes</button>
+          <button id="dymNo" type="button">No</button>
+        </div>
+      </div>
+      <div id="fb" class="msg hide"></div>
+      <div class="between" style="margin-top:12px">
+        <button id="rst" type="button">Restart</button>
+      </div>
+    </section>
+
+    <section id="done" class="card hide">
+      <div class="between">
+        <h2 style="margin:0">Journey Complete</h2>
+        <button id="again" type="button" class="primary">Play Again</button>
+      </div>
+      <p id="sumText" style="color:#cbd5e1;margin:8px 0"></p>
+      <div id="dest" class="msg">Finding a town or city along your ring...</div>
+      <img id="placeImg" class="place-img hide" alt="Destination photo" />
+      <div id="placeFact" class="fact-box">Loading notable fact...</div>
+      <div id="routeInfo" class="route-box">Calculating travel time...</div>
+      <div id="list" style="margin-top:10px;font-size:.9rem"></div>
+    </section>
+  </main>
+
+  <div id="popupBackdrop" class="modal-backdrop hide" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="between">
+        <span id="popupPts" class="transport-badge">+0 pts</span>
+        <small id="popupKm" style="color:var(--muted)"></small>
+      </div>
+      <div id="popupVerdict" class="verdict"></div>
+      <p id="popupPhrase" style="margin:0;font-size:.98rem;font-weight:600"></p>
+      <div id="popupArt" class="transport-art"></div>
+      <div id="popupTitle" style="font-size:.9rem;color:var(--muted);margin-bottom:4px"></div>
+      <div id="popupNote" style="color:var(--muted);font-size:.82rem;margin-bottom:12px"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const TRANSPORT = {
-      0:  { name:"traffic jam",   article:"a",  label:"Traffic jam (0 km/h)",       speedKmh:0,    glyph:"🚗🛑🚗" },
-      1:  { name:"walk",          article:"a",  label:"Walk (5 km/h)",              speedKmh:5,    glyph:"🚶" },
-      2:  { name:"e-scooter",     article:"an", label:"E-scooter (20 km/h)",        speedKmh:20,   glyph:"🛴" },
-      3:  { name:"bike",          article:"a",  label:"Bike (25 km/h)",             speedKmh:25,   glyph:"🚲" },
-      4:  { name:"ferry",         article:"a",  label:"Ferry (40 km/h)",            speedKmh:40,   glyph:"⛴️" },
-      5:  { name:"city bus",      article:"a",  label:"City bus (50 km/h)",         speedKmh:50,   glyph:"🚌" },
-      6:  { name:"car",           article:"a",  label:"Car (100 km/h)",             speedKmh:100,  glyph:"🚙" },
-      7:  { name:"train",         article:"a",  label:"Train (160 km/h)",           speedKmh:160,  glyph:"🚆" },
-      8:  { name:"bullet train",  article:"a",  label:"Bullet train (320 km/h)",    speedKmh:320,  glyph:"🚄" },
-      9:  { name:"passenger plane", article:"a",  label:"Passenger plane (900 km/h)", speedKmh:900,  glyph:"✈️" },
-      10: { name:"Concorde",      article:"a",  label:"Concorde (2,150 km/h)",      speedKmh:2150, glyph:"🚀" }
+      0:  { name:"traffic jam",   article:"a",  label:"Traffic jam (0 km/h)",       speedKmh:0,    glyph:"JAM" },
+      1:  { name:"walk",          article:"a",  label:"Walk (5 km/h)",              speedKmh:5,    glyph:"WALK" },
+      2:  { name:"e-scooter",     article:"an", label:"E-scooter (20 km/h)",        speedKmh:20,   glyph:"SCOOTER" },
+      3:  { name:"bike",          article:"a",  label:"Bike (25 km/h)",             speedKmh:25,   glyph:"BIKE" },
+      4:  { name:"ferry",         article:"a",  label:"Ferry (40 km/h)",            speedKmh:40,   glyph:"FERRY" },
+      5:  { name:"city bus",      article:"a",  label:"City bus (50 km/h)",         speedKmh:50,   glyph:"BUS" },
+      6:  { name:"car",           article:"a",  label:"Car (100 km/h)",             speedKmh:100,  glyph:"CAR" },
+      7:  { name:"train",         article:"a",  label:"Train (160 km/h)",           speedKmh:160,  glyph:"TRAIN" },
+      8:  { name:"bullet train",  article:"a",  label:"Bullet train (320 km/h)",    speedKmh:320,  glyph:"RAIL" },
+      9:  { name:"passenger plane", article:"a",  label:"Passenger plane (900 km/h)", speedKmh:900,  glyph:"PLANE" },
+      10: { name:"Concorde",      article:"a",  label:"Concorde (2,150 km/h)",      speedKmh:2150, glyph:"MACH 2" }
     };
 
-    const tierClass = (score) => score <= 0 ? "tier-red" : score <= 4 ? "tier-amber" : score <= 8 ? "tier-green" : "tier-purple";
-    const totalTierClass = (pts) => pts <= 14 ? "tier-red" : pts <= 25 ? "tier-amber" : pts <= 35 ? "tier-green" : "tier-purple";
+    const tierClass = s => s <= 0 ? "tier-red" : s <= 4 ? "tier-amber" : s <= 8 ? "tier-green" : "tier-purple";
+    const totalTierClass = p => p <= 14 ? "tier-red" : p <= 25 ? "tier-amber" : p <= 35 ? "tier-green" : "tier-purple";
 
-    const makeTransportSvg = (score, colorHex) => {
+    const makeTransportSvg = (score, hex) => {
       const t = TRANSPORT[score] || TRANSPORT[0];
-      return `<svg viewBox="0 0 360 140" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="140" fill="#0b1220"/><line x1="18" y1="112" x2="342" y2="112" stroke="${colorHex}" stroke-width="3" stroke-dasharray="8 8" opacity=".65"/><text x="180" y="76" text-anchor="middle" font-size="48">${t.glyph}</text><text x="180" y="132" text-anchor="middle" fill="#e2e8f0" font-size="13" font-family="system-ui,sans-serif" font-weight="700">${t.label}</text></svg>`;
+      return `<svg viewBox="0 0 360 140" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="140" fill="#0b1220"/><line x1="18" y1="112" x2="342" y2="112" stroke="${hex}" stroke-width="3" stroke-dasharray="8 8" opacity=".65"/><rect x="108" y="34" width="144" height="54" rx="12" fill="none" stroke="${hex}" stroke-width="2.5"/><text x="180" y="68" text-anchor="middle" fill="${hex}" font-size="22" font-family="system-ui,sans-serif" font-weight="800">${t.glyph}</text><text x="180" y="132" text-anchor="middle" fill="#e2e8f0" font-size="13" font-family="system-ui,sans-serif" font-weight="700">${t.label}</text></svg>`;
     };
 
     const QS = [
@@ -121,70 +157,39 @@
       },
       {
         q: "Name a European capital city.",
-        a: {
-          london:1, paris:1, rome:2, madrid:2, berlin:2, amsterdam:3, dublin:3,
-          lisbon:4, vienna:4, brussels:4, athens:5, prague:5, warsaw:6, budapest:6,
-          stockholm:6, oslo:7, copenhagen:7, helsinki:7, reykjavik:8, bucharest:8,
-          sofia:8, zagreb:9, tallinn:9, riga:9, vilnius:9, bratislava:9, belgrade:9,
-          kyiv:8, kiev:8, minsk:9, chisinau:10, tirana:10, sarajevo:10, skopje:10,
-          podgorica:10, valletta:10, luxembourg:10, monaco:10, "andorra la vella":10
-        },
+        a: { london:1, paris:1, rome:2, madrid:2, berlin:2, amsterdam:3, dublin:3, lisbon:4, vienna:4, brussels:4, athens:5, prague:5, warsaw:6, budapest:6, stockholm:6, oslo:7, copenhagen:7, helsinki:7, reykjavik:8, bucharest:8, sofia:8, zagreb:9, tallinn:9, riga:9, vilnius:9, bratislava:9, belgrade:9, kyiv:8, kiev:8, minsk:9, chisinau:10, tirana:10, sarajevo:10, skopje:10, podgorica:10, valletta:10, luxembourg:10, monaco:10, "andorra la vella":10 },
         al: { roma:"rome", munchen:"munich", lisboa:"lisbon", wien:"vienna", praag:"prague", warszawa:"warsaw", kobenhavn:"copenhagen", andorra:"andorra la vella" }
       },
       {
         q: "Name a river in the world.",
-        a: {
-          nile:1, amazon:1, thames:2, danube:3, rhine:3, mississippi:3, seine:4,
-          yangtze:4, ganges:5, mekong:5, volga:6, tigris:6, euphrates:6, severn:7,
-          rhone:7, po:7, elbe:8, tagus:8, colorado:8, congo:9, zambezi:9, orinoco:9,
-          shannon:10, liffey:10, clyde:10, tiber:10, loire:9, douro:10, vistula:10, murray:10,
-          niger:8, parana:9, indus:6, brahmaputra:7, rio grande:7, missouri:7, ohio:8,
-          murrumbidgee:10, trent:8, avon:8, medway:9, dnieper:9, don:9, pechora:10
-        },
-        al: { "river thames":"thames", "river nile":"nile", "amazon river":"amazon", "rio grande":"rio grande" }
+        a: { nile:1, amazon:1, thames:2, danube:3, rhine:3, mississippi:3, seine:4, yangtze:4, ganges:5, mekong:5, volga:6, tigris:6, euphrates:6, severn:7, rhone:7, po:7, elbe:8, tagus:8, colorado:8, congo:9, zambezi:9, orinoco:9, shannon:10, liffey:10, clyde:10, tiber:10, loire:9, douro:10, vistula:10, murray:10, niger:8, parana:9, indus:6, brahmaputra:7, "rio grande":7, missouri:7, ohio:8, murrumbidgee:10, trent:8, avon:8, medway:9, dnieper:9, don:9, pechora:10 },
+        al: { "river thames":"thames", "river nile":"nile", "amazon river":"amazon" }
       },
       {
         q: "Name a sovereign country in Asia.",
-        a: {
-          china:1, india:1, japan:1, "south korea":2, thailand:3, vietnam:3,
-          indonesia:4, turkey:4, "saudi arabia":5, pakistan:5, philippines:5,
-          malaysia:6, israel:6, iran:6, nepal:7, "sri lanka":7, qatar:7,
-          singapore:8, mongolia:8, jordan:8, oman:9, cambodia:9, laos:9,
-          bhutan:10, brunei:10, "timor leste":10, "east timor":10, kuwait:8, bahrain:9,
-          armenia:10, georgia:9, kazakhstan:7, uzbekistan:8, "north korea":5,
-          bangladesh:4, iraq:6, lebanon:8, cyprus:8, maldives:9, myanmar:6, burma:6
-        },
+        a: { china:1, india:1, japan:1, "south korea":2, thailand:3, vietnam:3, indonesia:4, turkey:4, "saudi arabia":5, pakistan:5, philippines:5, malaysia:6, israel:6, iran:6, nepal:7, "sri lanka":7, qatar:7, singapore:8, mongolia:8, jordan:8, oman:9, cambodia:9, laos:9, bhutan:10, brunei:10, "timor leste":10, "east timor":10, kuwait:8, bahrain:9, armenia:10, georgia:9, kazakhstan:7, uzbekistan:8, "north korea":5, bangladesh:4, iraq:6, lebanon:8, cyprus:8, maldives:9, myanmar:6, burma:6 },
         al: { korea:"south korea", rok:"south korea", uae:"united arab emirates", turkiye:"turkey", dprk:"north korea" }
       },
       {
         q: "Name a dog breed.",
-        a: {
-          labrador:1, poodle:2, bulldog:2, beagle:3, boxer:3, husky:3, pug:4,
-          dachshund:4, rottweiler:4, "golden retriever":5, "german shepherd":5,
-          chihuahua:5, collie:6, spaniel:6, corgi:6, dalmatian:7, akita:7,
-          samoyed:8, whippet:8, greyhound:8, basenji:9, borzoi:9, saluki:9,
-          komondor:10, "irish wolfhound":10, schipperke:10, terrier:4, mastiff:7,
-          shiba:8, "french bulldog":2, "cocker spaniel":5, "jack russell":4,
-          doberman:6, "bernese mountain dog":7, weimaraner:8, bloodhound:8,
-          bearded collie:9, "saint bernard":7, "basset hound":7, malamute:7
-        },
+        a: { labrador:1, poodle:2, bulldog:2, beagle:3, boxer:3, husky:3, pug:4, dachshund:4, rottweiler:4, "golden retriever":5, "german shepherd":5, chihuahua:5, collie:6, spaniel:6, corgi:6, dalmatian:7, akita:7, samoyed:8, whippet:8, greyhound:8, basenji:9, borzoi:9, saluki:9, komondor:10, "irish wolfhound":10, schipperke:10, terrier:4, mastiff:7, shiba:8, "french bulldog":2, "cocker spaniel":5, "jack russell":4, doberman:6, "bernese mountain dog":7, weimaraner:8, bloodhound:8, "bearded collie":9, "saint bernard":7, "basset hound":7, malamute:7 },
         al: { lab:"labrador", "labrador retriever":"labrador", alsatian:"german shepherd", doxie:"dachshund", "border collie":"collie", "shiba inu":"shiba", frenchie:"french bulldog" }
       }
     ];
 
     const PRIMARY_FACTS = {
-      "london": "1863 Tube pioneer — world's first underground railway, plus a medieval square mile with its own mayor.",
-      "brighton": "Home to Brighton Palace Pier (1899) and a seaside palace built with Indian-dome flair.",
-      "oxford": "Has more published authors per square mile than almost anywhere, and was Royalist capital in the Civil War.",
-      "york": "Still encircled by more medieval city walls than almost any other English city — and home to the Shambles.",
-      "bath": "Britain's only natural hot springs, turning a Roman spa town into Georgian honey-stone perfection.",
-      "edinburgh": "Built on extinct volcanoes, complete with an underground 'ghost' street sealed off for centuries.",
-      "paris": "The Eiffel Tower was meant to be torn down after 1889 — radio antennas saved it.",
-      "new york": "800+ languages are spoken across its five boroughs — peak linguistic density.",
-      "tokyo": "37M+ metro residents and bullet trains measured in seconds, not minutes."
+      london: "1863 Tube pioneer - world's first underground railway, plus a medieval square mile with its own mayor.",
+      brighton: "Home to Brighton Palace Pier (1899) and a seaside palace built with Indian-dome flair.",
+      oxford: "Has more published authors per square mile than almost anywhere, and was Royalist capital in the Civil War.",
+      york: "Still encircled by more medieval city walls than almost any other English city - and home to the Shambles.",
+      bath: "Britain's only natural hot springs, turning a Roman spa town into Georgian honey-stone perfection.",
+      edinburgh: "Built on extinct volcanoes, complete with an underground 'ghost' street sealed off for centuries.",
+      paris: "The Eiffel Tower was meant to be torn down after 1889 - radio antennas saved it.",
+      "new york": "800+ languages are spoken across its five boroughs - peak linguistic density.",
+      tokyo: "37M+ metro residents and bullet trains measured in seconds, not minutes."
     };
 
-    const punchyFact = (extract) => {
+    const punchyFact = extract => {
       if (!extract) return "No notable fact found for this spot.";
       const clean = extract.replace(/\s+/g, " ").trim();
       const first = clean.split(/(?<=[.!?])\s+/)[0] || clean;
@@ -206,20 +211,10 @@
       if (!k || k.length < 4) return null;
       if (k in q.a) return { key:k, score:q.a[k], exact:true };
       if (q.al && k in q.al && q.al[k] in q.a) return { key:q.al[k], score:q.a[q.al[k]], exact:true };
-
       const maxE = k.length >= 9 ? 3 : k.length >= 6 ? 2 : 1;
       let bestKey = null, bestScore = 0, bestDist = 9;
-      for (const [ans, pts] of Object.entries(q.a)) {
-        const d = dist(k, ans);
-        if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = ans; bestScore = pts; }
-      }
-      if (q.al) {
-        for (const [al, target] of Object.entries(q.al)) {
-          if (!(target in q.a)) continue;
-          const d = dist(k, al);
-          if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = target; bestScore = q.a[target]; }
-        }
-      }
+      for (const [ans, pts] of Object.entries(q.a)) { const d = dist(k, ans); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = ans; bestScore = pts; } }
+      if (q.al) for (const [al, target] of Object.entries(q.al)) { if (!(target in q.a)) continue; const d = dist(k, al); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = target; bestScore = q.a[target]; } }
       return bestKey ? { key:bestKey, score:bestScore, exact:false } : null;
     }
 
@@ -237,10 +232,20 @@
       const x = 0.5 - Math.cos((b.lat - a.lat)*p)/2 + Math.cos(a.lat*p)*Math.cos(b.lat*p)*(1 - Math.cos((b.lng - a.lng)*p))/2;
       return 2 * R * Math.asin(Math.sqrt(x));
     };
-    const fmtDuration = (hours) => {
+    const fmtDuration = hours => {
       const h = Math.floor(hours), m = Math.round((hours - h) * 60);
       return h > 0 ? `${h}h ${m}m` : `${m}m`;
     };
+
+    const $ = id => document.getElementById(id);
+    const s1 = $("s1"), s25 = $("s25"), gps = $("gps"), city = $("city"), locStatus = $("locStatus");
+    const pts = $("pts"), rad = $("rad"), cnt = $("cnt"), qNum = $("qNum"), qPoolNote = $("qPoolNote"), qText = $("qText");
+    const form = $("form"), ans = $("ans"), dymBox = $("dymBox"), dymText = $("dymText"), dymYes = $("dymYes"), dymNo = $("dymNo");
+    const fb = $("fb"), rst = $("rst"), quiz = $("quiz"), done = $("done"), again = $("again"), sumText = $("sumText");
+    const dest = $("dest"), placeImg = $("placeImg"), placeFact = $("placeFact"), routeInfo = $("routeInfo"), list = $("list");
+    const popupBackdrop = $("popupBackdrop"), popupPts = $("popupPts"), popupKm = $("popupKm"), popupVerdict = $("popupVerdict");
+    const popupPhrase = $("popupPhrase"), popupArt = $("popupArt"), popupTitle = $("popupTitle"), popupNote = $("popupNote");
+    const popupRestart = $("popupRestart"), popupNext = $("popupNext");
 
     function draw() {
       const km = total * scale;
@@ -266,19 +271,15 @@
       const t = TRANSPORT[score] || TRANSPORT[0];
       const cls = tierClass(score);
       const hex = score <= 0 ? "#ef4444" : score <= 4 ? "#f59e0b" : score <= 8 ? "#22c55e" : "#a855f7";
-
       popupPts.className = `transport-badge ${cls}`;
       popupPts.textContent = `+${score} pts`;
       popupKm.textContent = `+${score * scale} km`;
-
       popupVerdict.className = `verdict ${cls}`;
       popupVerdict.style.cssText = "padding:6px 10px;border-radius:8px;border-left:4px solid;";
       popupVerdict.textContent = score === 0 ? "Incorrect answer - 0 points" : `Correct - ${score} points`;
-
       popupPhrase.className = cls;
       popupPhrase.style.cssText = "padding:7px 10px;border-radius:8px;border-left:4px solid;margin-top:6px;";
       popupPhrase.textContent = `This is ${t.article} ${t.name} level answer!`;
-
       popupArt.innerHTML = makeTransportSvg(score, hex);
       popupTitle.textContent = t.label;
       popupNote.textContent = `You typed: "${displayAnswer}"`;
@@ -289,7 +290,7 @@
       locked = true; ans.disabled = true; dymBox.classList.add("hide");
       total += score; log.push({ a:displayAnswer, p:score });
       const prefix = score === 0 ? "Incorrect answer - 0 points" : `Correct - ${score} points`;
-      fb.textContent = `${prefix} · ${displayAnswer} (${TRANSPORT[score].label}).`;
+      fb.textContent = `${prefix} | ${displayAnswer} (${TRANSPORT[score].label}).`;
       fb.className = `msg ${tierClass(score)}`;
       draw();
       openTransportPopup(score, displayAnswer);
@@ -312,12 +313,8 @@
       if (locked || pendingDym) return;
       const raw = ans.value.trim();
       if (!raw) return;
-
       const match = findSuggestion(QS[idx], raw);
-      if (match && match.exact) {
-        commitScore(match.score, raw);
-        return;
-      }
+      if (match && match.exact) { commitScore(match.score, raw); return; }
       if (match && !match.exact) {
         pendingDym = { raw, suggestion:match.key, score:match.score };
         dymText.textContent = `Did you mean "${match.key}" instead?`;
@@ -327,36 +324,20 @@
       commitScore(0, raw);
     };
 
-    dymYes.onclick = () => {
-      if (!pendingDym) return;
-      const { suggestion, score } = pendingDym;
-      pendingDym = null;
-      commitScore(score, suggestion);
-    };
-
-    dymNo.onclick = () => {
-      if (!pendingDym) return;
-      const { raw } = pendingDym;
-      pendingDym = null;
-      commitScore(0, raw);
-    };
+    dymYes.onclick = () => { if (!pendingDym) return; const { suggestion, score } = pendingDym; pendingDym = null; commitScore(score, suggestion); };
+    dymNo.onclick = () => { if (!pendingDym) return; const { raw } = pendingDym; pendingDym = null; commitScore(0, raw); };
 
     async function loadPlaceMedia(place) {
       const key = place.toLowerCase();
       let usedPrimary = false;
-      if (PRIMARY_FACTS[key]) {
-        placeFact.textContent = `Did you know? ${PRIMARY_FACTS[key]}`;
-        usedPrimary = true;
-      }
+      if (PRIMARY_FACTS[key]) { placeFact.textContent = `Did you know? ${PRIMARY_FACTS[key]}`; usedPrimary = true; }
       try {
         const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(place)}`);
         if (!r.ok) { if (!usedPrimary) placeFact.textContent = "No notable fact found for this spot."; return; }
         const d = await r.json();
         if (d.thumbnail && d.thumbnail.source) { placeImg.src = d.thumbnail.source; placeImg.classList.remove("hide"); }
         if (!usedPrimary) placeFact.textContent = `Wikipedia backup: ${punchyFact(d.extract)}`;
-      } catch {
-        if (!usedPrimary) placeFact.textContent = "No notable fact found for this spot.";
-      }
+      } catch { if (!usedPrimary) placeFact.textContent = "No notable fact found for this spot."; }
     }
 
     async function loadTravelBreakdown(destPt, placeLabel) {
@@ -405,7 +386,7 @@
           }
         } catch {}
       }
-      dest.innerHTML = `<b>You got to:</b> ${km} km out — open water/unmapped (${total}/50 pts)`;
+      dest.innerHTML = `<b>You got to:</b> ${km} km out - open water/unmapped (${total}/50 pts)`;
       placeFact.textContent = "No notable fact available for this coordinate.";
       routeInfo.textContent = `Estimated ferry/open-water time: ~${fmtDuration(km / TRANSPORT[4].speedKmh + 1)}.`;
     }
@@ -417,7 +398,7 @@
         quiz.classList.add("hide"); done.classList.remove("hide");
         const km = total * scale;
         sumText.textContent = `${total}/50 pts from ${home.name} (${km} km radius).`;
-        list.innerHTML = log.map((x, i) => `<div>Q${i+1}: ${x.a} — <b>${x.p}/10</b> (${TRANSPORT[x.p].label})</div>`).join("");
+        list.innerHTML = log.map((x, i) => `<div>Q${i+1}: ${x.a} - <b>${x.p}/10</b> (${TRANSPORT[x.p].label})</div>`).join("");
         findTown(km);
       }
     }
