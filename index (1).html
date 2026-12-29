@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Farther From Home</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --card2:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --red:#ef4444; --purple:#a855f7; --teal:#14b8a6; --orange:#f97316; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:14px 16px; background:linear-gradient(180deg,#172554,var(--bg)); border-bottom:1px solid rgba(148,163,184,.2); }
+    header h1 { margin:0; font-size:1.25rem; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:.85rem; }
+    main { max-width:660px; margin:0 auto; padding:12px; display:grid; gap:12px; }
+    .card { background:var(--card); border:1px solid rgba(148,163,184,.18); border-radius:14px; padding:14px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .between { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    button,select,input { font:inherit; border-radius:10px; border:1px solid #475569; padding:10px 12px; background:var(--card2); color:var(--text); }
+    input { flex:1; min-width:180px; background:#0b1220; }
+    .primary { background:var(--accent); color:#082f49; border:none; font-weight:700; cursor:pointer; }
+    .active { background:var(--ok); color:#052e16; border:none; font-weight:700; cursor:pointer; }
+    #map { height:270px; border-radius:10px; background:#0b1220; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; text-align:center; }
+    .stat { background:#0b1220; border-radius:10px; padding:8px; }
+    .stat b { display:block; font-size:1.1rem; color:var(--accent); }
+    .msg { margin-top:10px; padding:10px 12px; border-radius:10px; background:#0b1220; border-left:4px solid var(--ok); font-size:.92rem; }
+    .dym-box { margin-top:10px; padding:11px 13px; border-radius:10px; background:rgba(239,68,68,.18); border:1px solid rgba(239,68,68,.7); border-left:4px solid var(--red); color:#fecaca; font-size:.92rem; }
+    .hide { display:none !important; }
+    .place-img { width:100%; max-height:220px; object-fit:cover; border-radius:10px; margin:8px 0; background:#0b1220; }
+    .fact-box { margin-top:10px; padding:11px 13px; border-radius:10px; background:rgba(20,184,166,.16); border:1px solid rgba(20,184,166,.55); border-left:4px solid var(--teal); color:#ccfbf1; font-size:.92rem; }
+    .route-box { margin-top:10px; padding:11px 13px; border-radius:10px; background:rgba(249,115,22,.16); border:1px solid rgba(249,115,22,.55); border-left:4px solid var(--orange); color:#ffedd5; font-size:.92rem; }
+    .tier-red { background:rgba(239,68,68,.2) !important; border-color:rgba(239,68,68,.65) !important; border-left-color:var(--red) !important; color:#fecaca !important; }
+    .tier-amber { background:rgba(245,158,11,.2) !important; border-color:rgba(245,158,11,.65) !important; border-left-color:var(--warn) !important; color:#fef3c7 !important; }
+    .tier-green { background:rgba(34,197,94,.2) !important; border-color:rgba(34,197,94,.65) !important; border-left-color:var(--ok) !important; color:#dcfce7 !important; }
+    .tier-purple { background:rgba(168,85,247,.22) !important; border-color:rgba(168,85,247,.7) !important; border-left-color:var(--purple) !important; color:#f3e8ff !important; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(2,6,23,.82); display:flex; align-items:center; justify-content:center; padding:16px; z-index:9999; }
+    .modal { width:100%; max-width:440px; background:var(--card); border:1px solid rgba(148,163,184,.35); border-radius:16px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.55); }
+    .transport-art { width:100%; height:150px; border-radius:12px; background:#0b1220; border:1px solid rgba(148,163,184,.2); display:flex; align-items:center; justify-content:center; margin:10px 0; overflow:hidden; }
+    .transport-art svg { width:100%; height:100%; }
+    .transport-badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.82rem; font-weight:700; }
+    .verdict { font-weight:800; font-size:1.05rem; margin:8px 0 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Farther From Home</h1>
+    <p>Rarer correct answers = up to 10 pts &amp; further travel from home.</p>
+  </header>
+  <main>
+    <section class="card">
+      <div class="between" style="margin-bottom:8px">
+        <strong>1. Home &amp; Scale</strong>
+        <div class="row">
+          <button id="s1" type="button">1 pt = 1 km</button>
+          <button id="s25" type="button" class="active">1 pt = 25 km</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="gps" type="button" class="primary">Use My GPS</button>
+        <select id="city">
+          <option value="51.5074,-0.1278,London, UK">London, UK</option>
+          <option value="40.7128,-74.0060,New York, USA">New York, USA</option>
+          <option value="35.6762,139.6503,Tokyo, Japan">Tokyo, Japan</option>
+          <option value="48.8566,2.3522,Paris, France">Paris, France</option>
+        </select>
+      </div>
+      <div id="locStatus" style="margin-top:8px;color:var(--muted);font-size:.85rem">Home: London, UK</div>
+    </section>
+
+    <section class="card">
+      <div id="map"></div>
+      <div class="stats">
+        <div class="stat"><b id="pts">0</b><small>POINTS</small></div>
+        <div class="stat"><b id="rad">0 km</b><small>RADIUS</small></div>
+        <div class="stat"><b id="cnt">0/0</b><small>ANSWERED</small></div>
+      </div>
+    </section>
+
+    <section id="quiz" class="card">
+      <div class="between">
+        <small id="qNum" style="color:var(--accent);font-weight:700"></small>
+        <small id="qPoolNote" style="color:var(--muted)"></small>
+      </div>
+      <h2 id="qText" style="margin:8px 0 12px;font-size:1.05rem">Loading questions...</h2>
+      <form id="form" class="row">
+        <input id="ans" type="text" placeholder="Type your answer..." autocomplete="off" disabled />
+        <button type="submit" class="primary">Submit</button>
+      </form>
+      <div id="dymBox" class="dym-box hide">
+        <div id="dymText" style="font-weight:700;margin-bottom:8px"></div>
+        <div class="row">
+          <button id="dymYes" type="button" class="primary">Yes</button>
+          <button id="dymNo" type="button">No</button>
+        </div>
+      </div>
+      <div id="fb" class="msg hide"></div>
+      <div class="between" style="margin-top:12px">
+        <button id="rst" type="button">Restart</button>
+      </div>
+    </section>
+
+    <section id="done" class="card hide">
+      <div class="between">
+        <h2 style="margin:0">Journey Complete</h2>
+        <button id="again" type="button" class="primary">Play Again</button>
+      </div>
+      <p id="sumText" style="color:#cbd5e1;margin:8px 0"></p>
+      <div id="dest" class="msg">Finding a town or city along your ring...</div>
+      <img id="placeImg" class="place-img hide" alt="Destination photo" />
+      <div id="placeFact" class="fact-box">Loading notable fact...</div>
+      <div id="routeInfo" class="route-box">Calculating travel time...</div>
+      <div id="list" style="margin-top:10px;font-size:.9rem"></div>
+    </section>
+  </main>
+
+  <div id="popupBackdrop" class="modal-backdrop hide" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="between">
+        <span id="popupPts" class="transport-badge">+0 pts</span>
+        <small id="popupKm" style="color:var(--muted)"></small>
+      </div>
+      <div id="popupVerdict" class="verdict"></div>
+      <p id="popupPhrase" style="margin:0;font-size:.98rem;font-weight:600"></p>
+      <div id="popupArt" class="transport-art"></div>
+      <div id="popupTitle" style="font-size:.9rem;color:var(--muted);margin-bottom:4px"></div>
+      <div id="popupNote" style="color:var(--muted);font-size:.82rem;margin-bottom:12px"></div>
+      <div class="between">
+        <button id="popupRestart" type="button">Restart</button>
+        <button id="popupNext" type="button" class="primary">Next</button>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const TRANSPORT = {
+      0:  { name:"traffic jam",   article:"a",  label:"Traffic jam (0 km/h)",       speedKmh:0,    glyph:"JAM" },
+      1:  { name:"walk",          article:"a",  label:"Walk (5 km/h)",              speedKmh:5,    glyph:"WALK" },
+      2:  { name:"e-scooter",     article:"an", label:"E-scooter (20 km/h)",        speedKmh:20,   glyph:"SCOOTER" },
+      3:  { name:"bike",          article:"a",  label:"Bike (25 km/h)",             speedKmh:25,   glyph:"BIKE" },
+      4:  { name:"ferry",         article:"a",  label:"Ferry (40 km/h)",            speedKmh:40,   glyph:"FERRY" },
+      5:  { name:"city bus",      article:"a",  label:"City bus (50 km/h)",         speedKmh:50,   glyph:"BUS" },
+      6:  { name:"car",           article:"a",  label:"Car (100 km/h)",             speedKmh:100,  glyph:"CAR" },
+      7:  { name:"train",         article:"a",  label:"Train (160 km/h)",           speedKmh:160,  glyph:"TRAIN" },
+      8:  { name:"bullet train",  article:"a",  label:"Bullet train (320 km/h)",    speedKmh:320,  glyph:"RAIL" },
+      9:  { name:"passenger plane", article:"a",  label:"Passenger plane (900 km/h)", speedKmh:900,  glyph:"PLANE" },
+      10: { name:"Concorde",      article:"a",  label:"Concorde (2,150 km/h)",      speedKmh:2150, glyph:"MACH 2" }
+    };
+
+    const QUESTIONS_URL = "questions.json";
+    const PER_DAY = 5, REPEAT_AFTER_DAYS = 7;
+    const FIRST_DAY = Date.UTC(2026, 0, 1);
+    // UK calendar date (YYYY-MM-DD), so the set changes at UK midnight for every player
+    const ukDate = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/London", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+    let quizDate = ukDate();
+    let QS = [], maxTotal = 0;
+
+    const tierClass = s => s <= 0 ? "tier-red" : s <= 4 ? "tier-amber" : s <= 8 ? "tier-green" : "tier-purple";
+    // Same bands as the old 14/25/35 out of 50, as proportions of whatever the maximum is
+    const totalTierClass = p => {
+      const r = maxTotal ? p / maxTotal : 0;
+      return r <= 0.28 ? "tier-red" : r <= 0.5 ? "tier-amber" : r <= 0.7 ? "tier-green" : "tier-purple";
+    };
+
+    const makeTransportSvg = (score, hex) => {
+      const t = TRANSPORT[score] || TRANSPORT[0];
+      return `<svg viewBox="0 0 360 140" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="140" fill="#0b1220"/><line x1="18" y1="112" x2="342" y2="112" stroke="${hex}" stroke-width="3" stroke-dasharray="8 8" opacity=".65"/><rect x="108" y="34" width="144" height="54" rx="12" fill="none" stroke="${hex}" stroke-width="2.5"/><text x="180" y="68" text-anchor="middle" fill="${hex}" font-size="22" font-family="system-ui,sans-serif" font-weight="800">${t.glyph}</text><text x="180" y="132" text-anchor="middle" fill="#e2e8f0" font-size="13" font-family="system-ui,sans-serif" font-weight="700">${t.label}</text></svg>`;
+    };
+
+    const PRIMARY_FACTS = {
+      london: "1863 Tube pioneer - world's first underground railway, plus a medieval square mile with its own mayor.",
+      brighton: "Home to Brighton Palace Pier (1899) and a seaside palace built with Indian-dome flair.",
+      oxford: "Has more published authors per square mile than almost anywhere, and was Royalist capital in the Civil War.",
+      york: "Still encircled by more medieval city walls than almost any other English city - and home to the Shambles.",
+      bath: "Britain's only natural hot springs, turning a Roman spa town into Georgian honey-stone perfection.",
+      edinburgh: "Built on extinct volcanoes, complete with an underground 'ghost' street sealed off for centuries.",
+      paris: "The Eiffel Tower was meant to be torn down after 1889 - radio antennas saved it.",
+      "new york": "800+ languages are spoken across its five boroughs - peak linguistic density.",
+      tokyo: "37M+ metro residents and bullet trains measured in seconds, not minutes."
+    };
+
+    const punchyFact = extract => {
+      if (!extract) return "No notable fact found for this spot.";
+      const clean = extract.replace(/\s+/g, " ").trim();
+      const first = clean.split(/(?<=[.!?])\s+/)[0] || clean;
+      return first.length > 170 ? first.slice(0, 167).trim() + "..." : first;
+    };
+
+    const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
+    const dist = (a, b) => {
+      if (Math.abs(a.length - b.length) > 3) return 9;
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+        d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+      return d[a.length][b.length];
+    };
+
+    // Converts questions.json into { q, a:{answer:points}, al:{alias:answer} }
+    function parseQuestions(data) {
+      const items = Array.isArray(data) ? data : data.questions;
+      if (!Array.isArray(items) || !items.length) throw new Error("no questions found");
+      return items.map((item, n) => {
+        const q = item.question || item.q;
+        const source = item.answers || item.a;
+        if (!q || !source) throw new Error(`question ${n + 1} needs "question" and "answers"`);
+        const a = Object.create(null), al = Object.create(null);
+        const addAlias = (alias, target) => { al[norm(alias)] = norm(target); };
+        const rows = Array.isArray(source)
+          ? source.map(x => [x.answer, x.points ?? x.score, x.aliases])
+          : Object.entries(source).map(([name, p]) => [name, p]);
+        for (const [name, rawPts, aliases] of rows) {
+          const p = Number(rawPts);
+          if (!name || !Number.isInteger(p) || p < 0 || p > 10) throw new Error(`question ${n + 1}: "${name}" needs points from 0 to 10`);
+          a[norm(name)] = p;
+          (aliases || []).forEach(alias => addAlias(alias, name));
+        }
+        Object.entries(item.aliases || item.al || {}).forEach(([alias, target]) => addAlias(alias, target));
+        if (!Object.keys(a).length) throw new Error(`question ${n + 1} has no answers`);
+        return { id:item.id || q, q, a, al };
+      });
+    }
+
+    // Small seeded random generator: the same day always gives the same numbers
+    function seededRandom(seed) {
+      return () => {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Replays every day up to the given date, leaving out anything asked in the previous 6 days
+    function pickDaily(bank, date) {
+      const today = Math.round((Date.parse(date) - FIRST_DAY) / 86400000);
+      const lastUsed = new Map();
+      let picks = [];
+      for (let day = 0; day <= today; day++) {
+        const rand = seededRandom(day + 1);
+        const shuffled = bank.map(q => ({ q, r:rand() })).sort((x, y) => x.r - y.r).map(x => x.q);
+        const last = q => lastUsed.has(q.id) ? lastUsed.get(q.id) : -Infinity;
+        const fresh = shuffled.filter(q => day - last(q) >= REPEAT_AFTER_DAYS);
+        // Only used if the bank is too small: fill up with the longest-unused questions
+        const rest = shuffled.filter(q => day - last(q) < REPEAT_AFTER_DAYS).sort((x, y) => last(x) - last(y));
+        picks = fresh.concat(rest).slice(0, PER_DAY);
+        picks.forEach(q => lastUsed.set(q.id, day));
+      }
+      return picks;
+    }
+
+    function findSuggestion(q, raw) {
+      const k = norm(raw);
+      if (!k) return null;
+      if (k in q.a) return { key:k, score:q.a[k], exact:true };
+      if (k in q.al && q.al[k] in q.a) return { key:q.al[k], score:q.a[q.al[k]], exact:true };
+      if (k.length < 4) return null;
+      const maxE = k.length >= 9 ? 3 : k.length >= 6 ? 2 : 1;
+      let bestKey = null, bestScore = 0, bestDist = 9;
+      for (const [ans, pts] of Object.entries(q.a)) { const d = dist(k, ans); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = ans; bestScore = pts; } }
+      for (const [al, target] of Object.entries(q.al)) { if (!(target in q.a)) continue; const d = dist(k, al); if (d > 0 && d <= maxE && d < bestDist) { bestDist = d; bestKey = target; bestScore = q.a[target]; } }
+      return bestKey ? { key:bestKey, score:bestScore, exact:false } : null;
+    }
+
+    let home = { lat:51.5074, lng:-0.1278, name:"London, UK" }, scale = 25, idx = 0, total = 0, log = [], locked = false, pendingDym = null;
+    let map, marker, circle, destMarker, routeLine;
+    if (window.L) {
+      map = L.map("map").setView([home.lat, home.lng], 7);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:18 }).addTo(map);
+      marker = L.marker([home.lat, home.lng]).addTo(map);
+      circle = L.circle([home.lat, home.lng], { radius:0 }).addTo(map);
+    }
+
+    const haversineKm = (a, b) => {
+      const R = 6371, p = Math.PI / 180;
+      const x = 0.5 - Math.cos((b.lat - a.lat)*p)/2 + Math.cos(a.lat*p)*Math.cos(b.lat*p)*(1 - Math.cos((b.lng - a.lng)*p))/2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    };
+    const fmtDuration = hours => {
+      const h = Math.floor(hours), m = Math.round((hours - h) * 60);
+      return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    };
+
+    const $ = id => document.getElementById(id);
+    const s1 = $("s1"), s25 = $("s25"), gps = $("gps"), city = $("city"), locStatus = $("locStatus");
+    const pts = $("pts"), rad = $("rad"), cnt = $("cnt"), qNum = $("qNum"), qPoolNote = $("qPoolNote"), qText = $("qText");
+    const form = $("form"), ans = $("ans"), dymBox = $("dymBox"), dymText = $("dymText"), dymYes = $("dymYes"), dymNo = $("dymNo");
+    const fb = $("fb"), rst = $("rst"), quiz = $("quiz"), done = $("done"), again = $("again"), sumText = $("sumText");
+    const dest = $("dest"), placeImg = $("placeImg"), placeFact = $("placeFact"), routeInfo = $("routeInfo"), list = $("list");
+    const popupBackdrop = $("popupBackdrop"), popupPts = $("popupPts"), popupKm = $("popupKm"), popupVerdict = $("popupVerdict");
+    const popupPhrase = $("popupPhrase"), popupArt = $("popupArt"), popupTitle = $("popupTitle"), popupNote = $("popupNote");
+    const popupRestart = $("popupRestart"), popupNext = $("popupNext");
+
+    function draw() {
+      const km = total * scale;
+      pts.textContent = total; rad.textContent = km + " km"; cnt.textContent = log.length + "/" + QS.length;
+      qPoolNote.textContent = QS[idx] ? `${Object.keys(QS[idx].a).length} distinct answers` : "";
+      if (!map) return;
+      marker.setLatLng([home.lat, home.lng]);
+      circle.setLatLng([home.lat, home.lng]).setRadius(km * 1000);
+      if (km > 0) map.fitBounds(circle.getBounds(), { padding:[20,20], maxZoom:12 });
+      else map.setView([home.lat, home.lng], scale === 1 ? 10 : 6);
+    }
+
+    function showQ() {
+      if (!QS.length) return;
+      locked = false; pendingDym = null;
+      ans.value = ""; ans.disabled = false;
+      dymBox.classList.add("hide"); fb.classList.add("hide");
+      qNum.textContent = `Question ${idx + 1} of ${QS.length}`;
+      qText.textContent = QS[idx].q;
+      draw();
+    }
+
+    function openTransportPopup(score, displayAnswer) {
+      const t = TRANSPORT[score] || TRANSPORT[0];
+      const cls = tierClass(score);
+      const hex = score <= 0 ? "#ef4444" : score <= 4 ? "#f59e0b" : score <= 8 ? "#22c55e" : "#a855f7";
+      popupPts.className = `transport-badge ${cls}`;
+      popupPts.textContent = `+${score} pts`;
+      popupKm.textContent = `+${score * scale} km`;
+      popupVerdict.className = `verdict ${cls}`;
+      popupVerdict.style.cssText = "padding:6px 10px;border-radius:8px;border-left:4px solid;";
+      popupVerdict.textContent = score === 0 ? "Incorrect answer - 0 points" : `Correct - ${score} points`;
+      popupPhrase.className = cls;
+      popupPhrase.style.cssText = "padding:7px 10px;border-radius:8px;border-left:4px solid;margin-top:6px;";
+      popupPhrase.textContent = `This is ${t.article} ${t.name} level answer!`;
+      popupArt.innerHTML = makeTransportSvg(score, hex);
+      popupTitle.textContent = t.label;
+      popupNote.textContent = `You typed: "${displayAnswer}"`;
+      popupBackdrop.classList.remove("hide");
+    }
+
+    function commitScore(score, displayAnswer) {
+      locked = true; ans.disabled = true; dymBox.classList.add("hide");
+      total += score; log.push({ a:displayAnswer, p:score });
+      const prefix = score === 0 ? "Incorrect answer - 0 points" : `Correct - ${score} points`;
+      fb.textContent = `${prefix} | ${displayAnswer} (${TRANSPORT[score].label}).`;
+      fb.className = `msg ${tierClass(score)}`;
+      draw();
+      openTransportPopup(score, displayAnswer);
+    }
+
+    s1.onclick = () => { scale = 1; s1.className = "active"; s25.className = ""; draw(); };
+    s25.onclick = () => { scale = 25; s25.className = "active"; s1.className = ""; draw(); };
+    city.onchange = () => { const [lat,lng,...n] = city.value.split(","); home = { lat:+lat, lng:+lng, name:n.join(",") }; locStatus.textContent = "Home: " + home.name; draw(); };
+    gps.onclick = () => {
+      if (!navigator.geolocation) return;
+      locStatus.textContent = "Getting GPS...";
+      navigator.geolocation.getCurrentPosition(
+        p => { home = { lat:p.coords.latitude, lng:p.coords.longitude, name:"GPS" }; locStatus.textContent = "Home: GPS"; draw(); },
+        e => { locStatus.textContent = "GPS error: " + e.message; }
+      );
+    };
+
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!QS.length || locked || pendingDym) return;
+      const raw = ans.value.trim();
+      if (!raw) return;
+      const match = findSuggestion(QS[idx], raw);
+      if (match && match.exact) { commitScore(match.score, raw); return; }
+      if (match && !match.exact) {
+        pendingDym = { raw, suggestion:match.key, score:match.score };
+        dymText.textContent = `Did you mean "${match.key}" instead?`;
+        dymBox.classList.remove("hide");
+        return;
+      }
+      commitScore(0, raw);
+    };
+
+    dymYes.onclick = () => { if (!pendingDym) return; const { suggestion, score } = pendingDym; pendingDym = null; commitScore(score, suggestion); };
+    dymNo.onclick = () => { if (!pendingDym) return; const { raw } = pendingDym; pendingDym = null; commitScore(0, raw); };
+
+    async function loadPlaceMedia(place) {
+      const key = place.toLowerCase();
+      let usedPrimary = false;
+      if (PRIMARY_FACTS[key]) { placeFact.textContent = `Did you know? ${PRIMARY_FACTS[key]}`; usedPrimary = true; }
+      try {
+        const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(place)}`);
+        if (!r.ok) { if (!usedPrimary) placeFact.textContent = "No notable fact found for this spot."; return; }
+        const d = await r.json();
+        if (d.thumbnail && d.thumbnail.source) { placeImg.src = d.thumbnail.source; placeImg.classList.remove("hide"); }
+        if (!usedPrimary) placeFact.textContent = `Wikipedia backup: ${punchyFact(d.extract)}`;
+      } catch { if (!usedPrimary) placeFact.textContent = "No notable fact found for this spot."; }
+    }
+
+    async function loadTravelBreakdown(destPt, placeLabel) {
+      const straightKm = haversineKm(home, destPt);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${home.lng},${home.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`;
+        const r = await fetch(url);
+        const d = await r.json();
+        if (d.code === "Ok" && d.routes && d.routes[0]) {
+          const rt = d.routes[0];
+          routeInfo.innerHTML = `<b>Driving route to ${placeLabel}:</b> ~${fmtDuration(rt.duration / 3600)} (${(rt.distance / 1000).toFixed(0)} km by road via OSRM).`;
+          if (map) {
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline(rt.geometry.coordinates.map(([lo, la]) => [la, lo]), { color:"#f97316", weight:3 }).addTo(map);
+            map.fitBounds(routeLine.getBounds(), { padding:[24,24] });
+          }
+          return;
+        }
+      } catch {}
+      const ferryHours = straightKm / TRANSPORT[4].speedKmh + 1.0;
+      routeInfo.innerHTML = `<b>Water/ferry estimate to ${placeLabel}:</b> ~${fmtDuration(ferryHours)} estimated (straight-line ${straightKm.toFixed(0)} km + ferry at 40 km/h + 1h boarding buffer).`;
+    }
+
+    async function findTown(km) {
+      placeImg.classList.add("hide");
+      placeFact.textContent = "Loading notable fact...";
+      routeInfo.textContent = "Calculating travel time...";
+      dest.className = `msg ${totalTierClass(total)}`;
+      if (!km) { dest.textContent = "You got to: Home (0 km)."; placeFact.textContent = ""; routeInfo.textContent = "0 min travel."; return; }
+      const R = 6371, lat1 = home.lat*Math.PI/180, lng1 = home.lng*Math.PI/180, dR = km/R;
+      for (let i = 0; i < 6; i++) {
+        const br = Math.random() * Math.PI * 2;
+        const lat2 = Math.asin(Math.sin(lat1)*Math.cos(dR) + Math.cos(lat1)*Math.sin(dR)*Math.cos(br));
+        const lng2 = lng1 + Math.atan2(Math.sin(br)*Math.sin(dR)*Math.cos(lat1), Math.cos(dR)-Math.sin(lat1)*Math.sin(lat2));
+        const pt = { lat:lat2*180/Math.PI, lng:lng2*180/Math.PI };
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pt.lat}&lon=${pt.lng}&zoom=10`);
+          const a = (await r.json()).address || {};
+          const place = a.city || a.town || a.village || a.county;
+          if (place) {
+            const full = place + (a.country ? ", " + a.country : "");
+            dest.innerHTML = `<b>You got to:</b> ${full} (${total}/${maxTotal} pts)`;
+            if (map) { if (destMarker) map.removeLayer(destMarker); destMarker = L.marker([pt.lat, pt.lng]).addTo(map).bindPopup(full).openPopup(); }
+            await Promise.all([loadPlaceMedia(place), loadTravelBreakdown(pt, full)]);
+            return;
+          }
+        } catch {}
+      }
+      dest.innerHTML = `<b>You got to:</b> ${km} km out - open water/unmapped (${total}/${maxTotal} pts)`;
+      placeFact.textContent = "No notable fact available for this coordinate.";
+      routeInfo.textContent = `Estimated ferry/open-water time: ~${fmtDuration(km / TRANSPORT[4].speedKmh + 1)}.`;
+    }
+
+    function advanceAfterPopup() {
+      popupBackdrop.classList.add("hide");
+      if (idx < QS.length - 1) { idx++; showQ(); }
+      else {
+        quiz.classList.add("hide"); done.classList.remove("hide");
+        const km = total * scale;
+        sumText.textContent = `${total}/${maxTotal} pts from ${home.name} (${km} km radius).`;
+        list.innerHTML = log.map((x, i) => `<div>Q${i+1}: ${x.a} - <b>${x.p}/10</b> (${TRANSPORT[x.p].label})</div>`).join("");
+        findTown(km);
+      }
+    }
+
+    function reset() {
+      if (ukDate() !== quizDate) { location.reload(); return; }
+      popupBackdrop.classList.add("hide");
+      idx = 0; total = 0; log = [];
+      if (map) {
+        if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      }
+      done.classList.add("hide"); quiz.classList.remove("hide");
+      showQ();
+    }
+
+    popupNext.onclick = advanceAfterPopup;
+    popupRestart.onclick = reset;
+    rst.onclick = reset;
+    again.onclick = reset;
+
+    async function loadQuestions() {
+      try {
+        const r = await fetch(QUESTIONS_URL, { cache:"no-cache" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        quizDate = ukDate();
+        QS = pickDaily(parseQuestions(await r.json()), quizDate);
+        maxTotal = QS.reduce((sum, q) => sum + Math.max(...Object.values(q.a)), 0);
+        showQ();
+      } catch (err) {
+        qText.textContent = `Couldn't load questions.json: ${err.message}`;
+      }
+    }
+    loadQuestions();
+  </script>
+</body>
+</html>
