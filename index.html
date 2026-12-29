@@ -125,7 +125,13 @@
       <div id="popupArt" class="transport-art"></div>
       <div id="popupTitle" style="font-size:.9rem;color:var(--muted);margin-bottom:4px"></div>
       <div id="popupNote" style="color:var(--muted);font-size:.82rem;margin-bottom:12px"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <div class="between">
+        <button id="popupRestart" type="button">Restart</button>
+        <button id="popupNext" type="button" class="primary">Next</button>
+      </div>
+    </div>
+  </div>
+      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const TRANSPORT = {
       0:  { name:"traffic jam",   article:"a",  label:"Traffic jam (0 km/h)",       speedKmh:0,    glyph:"JAM" },
